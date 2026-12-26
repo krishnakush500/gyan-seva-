@@ -67,8 +67,8 @@
     .center { text-align:center }
     .right { text-align:right }
     .code { display:inline-block; border:1px solid #333; border-radius:3mm; padding:1mm 2mm; font-weight:bold }
-    .set { border:1px solid #555; text-align:center; display:inline-block; padding:1mm; font-size:6pt; line-height:1.2; max-width:100% }
-    .set strong { display:block; background:#111; color:white; font-size:22pt; margin-top:1mm; padding:0 2mm }
+    .set { border:1px solid #555; text-align:center; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; width:26mm; height:26mm; padding:1mm; font-size:6pt; line-height:1.2; max-width:100% }
+    .set strong { display:grid; place-items:center; background:#111; color:white; font-size:20pt; margin-top:1mm; width:12mm; height:12mm; padding:0 }
     .rule { border-top:3px double #222; margin:2mm 0 }
     .instruction-title { text-align:center; font-size:13pt; font-weight:bold; margin:2mm 0 }
     .instructions { margin:0; padding-left:7mm; font-size:9pt; line-height:1.32; overflow-wrap:anywhere }
@@ -145,6 +145,7 @@
         <div><label for="code">Subject code (3 digits)</label><input id="code" value="110" inputmode="numeric" maxlength="3"></div>
         <div><label for="set">Set code</label><input id="set" value="A"></div>
         <div><label for="marks">Full marks</label><input id="marks" value="100"></div>
+        <div class="full"><label for="questionSummary">Total questions (display text)</label><input id="questionSummary" value="100+30+8=138"></div>
         <div><label for="time">Duration</label><input id="time" value="3 Hours 15 Minutes"></div>
         <div class="full"><label for="timeHindi">Duration in Hindi</label><input id="timeHindi" value="3 घंटे 15 मिनट"></div>
         <div class="full"><label for="serial">Booklet serial number</label><input id="serial" inputmode="numeric"><button type="button" class="secondary" id="randomSerial">New serial</button></div>
@@ -221,7 +222,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   biggerWatermark.setAttribute('aria-label','Increase watermark size');
   watermarkTools.append(watermarkLabel,smallerWatermark,watermarkSize,biggerWatermark);
   document.querySelector('.zoom-tools').append(watermarkTools);
-  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','questionsB','longName','longIntro','longTotal','longMarks','questionsLong','watermarkSize'];
+  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','questionSummary','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','questionsB','longName','longIntro','longTotal','longMarks','questionsLong','watermarkSize'];
   let logo = '', ready = false, previewValid = false;
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
@@ -466,7 +467,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     const codeRow = element('div','code-row');
     codeRow.append(element('div','code-label','विषय कोड:\nSubject Code:'), element('span','code',value('code')));
     left.append(codeRow);
-    const questionSummary = $('marks').value;
+    const questionSummary = $('questionSummary').value;
     left.append(element('div','','कुल प्रश्न: ' + questionSummary), element('div','','Total Questions: ' + questionSummary));
     left.append(element('div','','(समय : ' + value('timeHindi') + ')'), element('div','','[Time : ' + value('time') + ']'));
     const center = element('div','center meta-center');
@@ -760,6 +761,10 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       [...ids,'textSize','leading'].forEach(id => {
         if(typeof draft.fields[id] === 'string') $(id).value = draft.fields[id];
       });
+      if(!('questionSummary' in draft.fields) && draft.fields.marks === '100+30+8=138') {
+        $('questionSummary').value = draft.fields.marks;
+        $('marks').value = '100';
+      }
       logo = typeof draft.logo === 'string' ? draft.logo : logo;
       formats = Array.isArray(draft.formats) ? draft.formats : [];
       restored = true;
