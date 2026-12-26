@@ -61,7 +61,8 @@
     .set strong { display:block; background:#111; color:white; font-size:22pt; margin-top:1mm; padding:0 2mm }
     .rule { border-top:3px double #222; margin:2mm 0 }
     .instruction-title { text-align:center; font-size:13pt; font-weight:bold; margin:2mm 0 }
-    .instructions { margin:0; padding:0; font-size:9pt; line-height:1.32; white-space:pre-wrap; overflow-wrap:anywhere }
+    .instructions { margin:0; padding-left:7mm; font-size:9pt; line-height:1.32; overflow-wrap:anywhere }
+    .instructions li { padding-left:1mm; margin-bottom:1.5mm; white-space:pre-line }
     .watermark { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:75mm; height:75mm; opacity:.12; pointer-events:none; z-index:0 }
     .watermark img { width:100%; height:100%; object-fit:contain }
     .sheet-inner > .running, .question-body { position:relative; z-index:1 }
@@ -194,7 +195,7 @@
     help.append(element('b','','Helpline No.'), document.createTextNode(value('phone') || '—'));
     mast.append(logoBox, brand, help);
     content.append(mast);
-    if($('serial').value) content.append(element('div','serial','प्रश्न पुस्तिका क्रमांक / Question Booklet Serial No. : ' + $('serial').value));
+    if($('serial').value) content.append(element('div','serial',$('serial').value));
     content.append(element('div','exam-title', [value('exam'),value('year')].filter(Boolean).join(' - ')));
     content.append(element('div','hindi-title', [value('hindi'),value('year')].filter(Boolean).join(' - ')));
     const meta = element('div','meta');
@@ -214,7 +215,18 @@
     right.append(set, element('div','','कुल मुद्रित पृष्ठ : 8'), element('div','','Total Printed Pages : 8'), element('div','','(पूर्णांक : ' + value('marks') + ')'), element('div','','[Full Marks : ' + value('marks') + ']'));
     meta.append(left, center, right);
     content.append(meta, element('div','rule'), element('div','instruction-title','परीक्षार्थियों के लिए निर्देश / Instructions for the candidates:'));
-    const list = element('div','instructions',$('instructions').value);
+    const list = element('ol','instructions');
+    let instruction = null;
+    value('instructions').split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(line => {
+      const numbered = line.match(/^(\d{1,3})[.)]\s*(.*)$/);
+      const text = (numbered ? numbered[2] : line).replace(/ \/ /g,'\n');
+      if(instruction && !numbered && !line.includes(' / ')) {
+        instruction.textContent += '\n' + text;
+      } else {
+        instruction = element('li','',text);
+        list.append(instruction);
+      }
+    });
     content.append(list);
     const brandText = mast.querySelector('.brand');
     for(let pt = 18; pt > 10 && brandText.scrollWidth > brandText.clientWidth; pt--) brandText.style.fontSize = pt + 'pt';
