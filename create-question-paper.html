@@ -48,9 +48,11 @@
     .meta { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1.35fr) minmax(0,.85fr); gap:1mm; align-items:center; font-size:10pt; line-height:1.35 }
     .meta > div, .serial, .exam-title, .hindi-title { min-width:0; overflow-wrap:anywhere }
     .meta-left { font-size:9pt; line-height:1.45 }
-    .meta-left .code { float:right; margin-left:1mm; font-size:11pt }
-    .meta-left .code-label { font-size:10pt; font-weight:bold; line-height:1.15; margin-bottom:5mm; white-space:pre-line }
-    .meta-center { font-size:11pt; line-height:1.65 }
+    .code-row { display:flex; align-items:center; justify-content:flex-start; gap:1.5mm; margin-bottom:3mm }
+    .meta-left .code { font-size:11pt; padding:1mm 1.5mm; flex-shrink:0 }
+    .meta-left .code-label { font-size:10pt; font-weight:bold; line-height:1.15; white-space:pre-line }
+    .meta-center { font-size:12pt; line-height:1.65 }
+    .subject-name { font-size:14pt; line-height:1.25; font-weight:600 }
     .meta-right { font-size:9pt; line-height:1.4 }
     .center { text-align:center }
     .right { text-align:right }
@@ -61,7 +63,9 @@
     .instruction-title { text-align:center; font-size:13pt; font-weight:bold; margin:2mm 0 }
     .instructions { margin:0; padding-left:7mm; font-size:9pt; line-height:1.32 }
     .instructions li { padding-left:1mm; margin:0 0 1.5mm; white-space:pre-line; overflow-wrap:anywhere }
-    .watermark { position:absolute; top:46%; left:50%; transform:translate(-50%,-50%) rotate(-25deg); border:3px double #ddd; border-radius:50%; width:68mm; height:68mm; display:grid; place-items:center; text-align:center; font:bold 18pt Arial; color:#ddd; opacity:.55; pointer-events:none; z-index:0; overflow:hidden }
+    .watermark { position:absolute; top:46%; left:50%; transform:translate(-50%,-50%); width:75mm; height:75mm; opacity:.12; pointer-events:none; z-index:0 }
+    .watermark img { width:100%; height:100%; object-fit:contain }
+    .sheet-inner > .running, .question-body { position:relative; z-index:1 }
     .cover-content { position:relative; z-index:1 }
     .running { font-size:10pt; font-weight:bold; text-align:center; border-bottom:1px solid #444; padding-bottom:2mm; margin-bottom:4mm }
     .question { white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 3mm; line-height:1.38; break-inside:avoid }
@@ -103,7 +107,7 @@
         <div><label for="marks">Full marks</label><input id="marks" value="100"></div>
         <div><label for="time">Duration</label><input id="time" value="3 Hours 15 Minutes"></div>
         <div class="full"><label for="timeHindi">Duration in Hindi</label><input id="timeHindi" value="3 घंटे 15 मिनट"></div>
-        <div class="full"><label for="serial">Booklet serial number</label><input id="serial" readonly><button id="newSerial" class="secondary" type="button">Generate new serial</button></div>
+        <div class="full"><label for="serial">Booklet serial number</label><input id="serial" value="1109502530" inputmode="numeric"></div>
       </div>
       <hr>
       <h2>2. Instructions</h2>
@@ -134,18 +138,9 @@
   const $ = id => document.getElementById(id);
   const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions'];
   let logo = '', ready = false;
-  function newSerial() {
-    const prefix = $('code').value.replace(/\D/g,'').slice(0,3);
-    $('serial').value = prefix.length === 3
-      ? prefix + String(Math.floor(Math.random() * 10000000)).padStart(7,'0')
-      : '';
-  }
-  newSerial();
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
-    newSerial();
   });
-  $('newSerial').addEventListener('click', () => { newSerial(); dirty(); });
   const params = new URLSearchParams(location.search);
   ['name','location','phone'].forEach(id => { if(params.get(id)) $(id).value = params.get(id); });
   if(params.get('logo') && /^(https?:|data:image\/)/i.test(params.get('logo'))) logo = params.get('logo');
@@ -172,13 +167,21 @@
   function makeSheet(n) {
     const sheet = element('article','sheet');
     const inner = element('div','sheet-inner');
+    if(logo) {
+      const watermark = element('div','watermark');
+      const img = element('img');
+      img.src = logo;
+      img.alt = '';
+      img.onerror = () => watermark.remove();
+      watermark.append(img);
+      inner.append(watermark);
+    }
     sheet.append(inner, element('div','page-number', 'Page ' + n + ' / 8'));
     $('pages').append(sheet);
     return inner;
   }
   function cover() {
     const inner = makeSheet(1);
-    inner.append(element('div','watermark',value('name')));
     const content = element('div','cover-content');
     inner.append(content);
     const mast = element('div','mast');
@@ -196,12 +199,14 @@
     content.append(element('div','hindi-title', [value('hindi'),value('year')].filter(Boolean).join(' - ')));
     const meta = element('div','meta');
     const left = element('div','meta-left');
-    left.append(element('span','code',value('code')), element('div','code-label','विषय कोड:\nSubject Code:'));
+    const codeRow = element('div','code-row');
+    codeRow.append(element('div','code-label','विषय कोड:\nSubject Code:'), element('span','code',value('code')));
+    left.append(codeRow);
     const questionCount = value('questions') ? parseQuestions(value('questions')).length : 0;
     left.append(element('div','','कुल प्रश्न: ' + questionCount), element('div','','Total Questions: ' + questionCount));
     left.append(element('div','','(समय : ' + value('timeHindi') + ')'), element('div','','[Time : ' + value('time') + ']'));
     const center = element('div','center meta-center');
-    center.append(element('div','','( ' + value('mode') + ' )'), element('div','',value('subject')), element('div','',value('subjectHindi')));
+    center.append(element('div','','( ' + value('mode') + ' )'), element('div','subject-name',value('subject')), element('div','subject-name',value('subjectHindi')));
     const right = element('div','right meta-right');
     const set = element('div','set','प्रश्न पुस्तिका सेट कोड');
     set.append(element('div','','Question Booklet Set Code'));
@@ -233,7 +238,7 @@
   function questionPage(n, size) {
     const inner = makeSheet(n);
     inner.append(element('div','running',value('name') + ' · ' + value('subject')));
-    const body = element('div');
+    const body = element('div','question-body');
     body.style.fontSize = size + 'pt';
     inner.append(body);
     return {inner, body};
