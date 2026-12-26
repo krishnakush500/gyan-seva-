@@ -87,6 +87,11 @@
     .section-column { min-width:0; min-height:0; padding-right:3mm }
     .section-column + .section-column { border-left:1px solid #333; padding-left:3mm; padding-right:0 }
     .section-column .question { margin:0 0 2mm; padding-left:5mm; text-indent:-5mm; line-height:var(--leading) }
+    .option-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); column-gap:2mm; row-gap:.5mm; text-indent:0; margin-top:.7mm }
+    .option-grid .option { min-width:0; white-space:nowrap; text-indent:0 }
+    .option-grid.two { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .option-grid.one { grid-template-columns:minmax(0,1fr) }
+    .option-grid.one .option { white-space:pre-wrap; overflow-wrap:anywhere }
     .fraction { display:inline-flex; flex-direction:column; vertical-align:middle; align-items:center; line-height:1.05; text-indent:0; font-size:.92em; margin:0 .08em }
     .fraction .numerator { border-bottom:1px solid currentColor; padding:0 .16em .08em }
     .fraction .denominator { padding:.08em .16em 0 }
@@ -344,6 +349,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
       formats = formats.filter(old => !(old.index === f.index && old.text === f.text && old.start === f.start && old.end === f.end));
       formats.push({index:f.index,text:f.text,start:f.start,end:f.end,size});
     }
+    $('pages').querySelectorAll('.question').forEach(arrangeOptions);
     ready = previewValid && checkFormattedFit();
     $('print').disabled = !ready;
     $('status').textContent = ready ? 'Text size updated.' : 'Text exceeds the page boundary. Reduce size or regenerate.';
@@ -450,8 +456,8 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
     if(current.some(s => s.trim())) blocks.push(current.join('\n').trim());
     return blocks;
   }
-  function questionText(text) {
-    const q = element('div','question');
+  function mathText(text) {
+    const q = document.createDocumentFragment();
     const fraction = /((?:√?[\p{L}\d]+(?:[²³⁰¹⁴⁵⁶⁷⁸⁹]+)?|\([^()\n]+\)))\/((?:√?[\p{L}\d]+(?:[²³⁰¹⁴⁵⁶⁷⁸⁹]+)?|\([^()\n]+\)))/gu;
     let last = 0;
     for(const match of text.matchAll(fraction)) {
@@ -463,6 +469,33 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
     }
     q.append(document.createTextNode(text.slice(last)));
     return q;
+  }
+  function questionText(text) {
+    const q = element('div','question');
+    const matches = Array.from(text.matchAll(/\(([A-D])\)/g));
+    if(matches.length !== 4 || matches.map(m => m[1]).join('') !== 'ABCD') {
+      q.append(mathText(text)); return q;
+    }
+    q.append(mathText(text.slice(0,matches[0].index)));
+    const grid = element('div','option-grid');
+    matches.forEach((m,i) => {
+      const end = i < 3 ? matches[i + 1].index : text.length;
+      const option = element('span','option');
+      option.append(mathText(text.slice(m.index,end)));
+      grid.append(option);
+    });
+    q.append(grid);
+    return q;
+  }
+  function arrangeOptions(q) {
+    const grid = q.querySelector('.option-grid');
+    if(!grid) return;
+    grid.classList.remove('two','one');
+    const fitsWidth = () => Array.from(grid.children).every(el => el.scrollWidth <= el.clientWidth + 1);
+    if(!fitsWidth()) {
+      grid.classList.add('two');
+      if(!fitsWidth()) { grid.classList.remove('two'); grid.classList.add('one'); }
+    }
   }
   function questionPage(n, size) {
     const inner = makeSheet(n);
@@ -535,6 +568,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
       for(const block of blocks) {
         const q = questionText(block);
         page.columns[column].append(q);
+        arrangeOptions(q);
         if(!fits(page.columns[column],q)) {
           q.remove();
           if(!page.columns[column].children.length) { failed = true; break; }
@@ -544,6 +578,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
             page = questionPage(++n,size); column = 0;
           }
           page.columns[column].append(q);
+          arrangeOptions(q);
           if(!fits(page.columns[column],q)) { failed = true; break; }
         }
       }
@@ -559,6 +594,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
     }
     applyLeading();
     applyFormats();
+    $('pages').querySelectorAll('.question').forEach(arrangeOptions);
     if(!checkFormattedFit()) {
       $('status').textContent = 'Formatting exceeds the page boundary. Reduce text size or line spacing and generate again.';
       return;
