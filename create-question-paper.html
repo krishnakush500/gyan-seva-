@@ -29,6 +29,8 @@
     .status { font-size:.85rem; margin:12px 0 0; line-height:1.5 }
     .preview-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px }
     .preview-head h2 { margin:0 }
+    .zoom-tools { display:flex; align-items:center; gap:6px }
+    .zoom-tools button { padding:5px 10px }
     .preview-scroll { overflow:auto; padding:2px 2px 16px }
     #pages { width:210mm; margin:0 auto; color:#111; font-family:"Times New Roman", "Nirmala UI", serif }
     .sheet { width:210mm; height:297mm; background:white; padding:12mm; position:relative; margin:0 0 14px; box-shadow:0 2px 12px #20304025; overflow:hidden; display:flex; flex-direction:column }
@@ -79,7 +81,7 @@
       html, body { margin:0 !important; padding:0 !important; background:white !important }
       .app, .layout, .preview-scroll { display:block; padding:0; margin:0; width:auto; max-width:none; overflow:visible }
       .top, .panel, .preview-head { display:none !important }
-      #pages { margin:0; width:210mm }
+      #pages { margin:0; width:210mm; zoom:1 !important }
       .sheet { margin:0; box-shadow:none; break-after:page; page-break-after:always; print-color-adjust:exact; -webkit-print-color-adjust:exact }
       .sheet:last-child { break-after:auto; page-break-after:auto }
     }
@@ -141,7 +143,7 @@
       <p class="status" id="status" role="status" aria-live="polite"></p>
     </section>
     <section>
-      <div class="preview-head"><h2>Paper preview</h2><span class="muted">A4 · 8 pages</span></div>
+      <div class="preview-head"><h2>Paper preview</h2><div class="zoom-tools"><button type="button" class="secondary" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button type="button" class="secondary" id="zoomIn" aria-label="Zoom in">+</button><button type="button" class="secondary" id="zoomReset">Reset</button></div></div>
       <div class="preview-scroll"><div id="pages"></div></div>
     </section>
   </div>
@@ -149,7 +151,7 @@
 <script>
   const $ = id => document.getElementById(id);
   const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions'];
-  let logo = '', ready = false;
+  let logo = '', ready = false, previewValid = false;
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
     if($('code').value.length === 3) generateSerial();
@@ -185,6 +187,7 @@
   function value(id) { return $(id).value.trim(); }
   function dirty() {
     ready = false;
+    previewValid = false;
     $('print').disabled = true;
     $('status').textContent = 'Details changed. Generate preview to update the paper.';
     scheduleSave();
@@ -227,24 +230,52 @@
     return Array.from($('pages').querySelectorAll('.sheet-inner')).every(inner =>
       Array.from(inner.children).filter(el => !el.classList.contains('watermark')).every(el => fits(inner,el)));
   }
-  $('applySize').addEventListener('mousedown', e => e.preventDefault());
-  $('applySize').addEventListener('click', () => {
-    const selection = window.getSelection(), size = Number($('textSize').value);
-    if(!selection || !selection.rangeCount || selection.isCollapsed || size < 8 || size > 24) {
-      $('status').textContent = 'Select preview text and enter a size from 8 to 24 pt.'; return;
-    }
+  let selectedRange = null, liveFormat = null;
+  document.addEventListener('selectionchange', () => {
+    const selection = window.getSelection();
+    if(!selection || selection.isCollapsed || !selection.rangeCount) return;
     const range = selection.getRangeAt(0);
     const start = range.startContainer.parentElement, end = range.endContainer.parentElement;
     const el = start?.closest(formatSelector);
-    if(!el || !el.contains(end)) { $('status').textContent = 'Select text within one heading, instruction or question.'; return; }
+    if(!el || !el.contains(end) || !$('pages').contains(el)) return;
     const prefix = document.createRange();
     prefix.selectNodeContents(el); prefix.setEnd(range.startContainer,range.startOffset);
     const offset = prefix.toString().length;
     const index = Array.from($('pages').querySelectorAll(formatSelector)).indexOf(el);
-    formats.push({index,text:el.textContent,start:offset,end:offset + range.toString().length,size});
-    selection.removeAllRanges();
-    render(); scheduleSave();
+    selectedRange = range.cloneRange();
+    liveFormat = {index,text:el.textContent,start:offset,end:offset + range.toString().length, el};
   });
+  function resizeSelection() {
+    const size = Number($('textSize').value);
+    if(!liveFormat || !selectedRange || !liveFormat.el.isConnected || size < 8 || size > 24) return;
+    const f = liveFormat;
+    if(f.span && f.span.isConnected) f.span.style.fontSize = size + 'pt';
+    else {
+      const span = element('span');
+      span.style.fontSize = size + 'pt';
+      span.append(selectedRange.extractContents());
+      selectedRange.insertNode(span);
+      f.span = span;
+    }
+    formats = formats.filter(old => !(old.index === f.index && old.text === f.text && old.start === f.start && old.end === f.end));
+    formats.push({index:f.index,text:f.text,start:f.start,end:f.end,size});
+    ready = previewValid && checkFormattedFit();
+    $('print').disabled = !ready;
+    $('status').textContent = ready ? 'Text size updated.' : 'Text exceeds the page boundary. Reduce size or regenerate.';
+    scheduleSave();
+  }
+  $('textSize').addEventListener('input', resizeSelection);
+  $('applySize').addEventListener('mousedown', e => e.preventDefault());
+  $('applySize').addEventListener('click', resizeSelection);
+  let zoom = 100;
+  function setZoom(next) {
+    zoom = Math.max(50, Math.min(200, next));
+    $('pages').style.zoom = zoom / 100;
+    $('zoomLabel').textContent = zoom + '%';
+  }
+  $('zoomIn').addEventListener('click', () => setZoom(zoom + 10));
+  $('zoomOut').addEventListener('click', () => setZoom(zoom - 10));
+  $('zoomReset').addEventListener('click', () => setZoom(100));
   $('logoFile').addEventListener('change', () => {
     const file = $('logoFile').files[0];
     if(!file) return;
@@ -283,7 +314,7 @@
     help.append(element('b','','Helpline No.'), document.createTextNode(value('phone') || '—'));
     mast.append(logoBox, brand, help);
     content.append(mast);
-    if($('serial').value) content.append(element('div','serial',$('serial').value));
+    if($('serial').value) content.append(element('div','serial','प्रश्न पुस्तिका क्रमांक / Question Booklet Serial No. : ' + $('serial').value));
     content.append(element('div','exam-title', [value('exam'),value('year')].filter(Boolean).join(' - ')));
     content.append(element('div','hindi-title', [value('hindi'),value('year')].filter(Boolean).join(' - ')));
     const meta = element('div','meta');
@@ -373,6 +404,7 @@
     }
   }
   function render() {
+    previewValid = false;
     if(!/^\d{3}$/.test(value('code'))) {
       $('status').textContent = 'Enter a 3-digit subject code.';
       $('print').disabled = true; ready = false; return;
@@ -421,7 +453,7 @@
       $('status').textContent = 'Formatting exceeds the page boundary. Reduce text size or line spacing and generate again.';
       return;
     }
-    ready = true; $('print').disabled = false;
+    previewValid = true; ready = true; $('print').disabled = false;
     $('status').textContent = 'Ready · 8 A4 pages · ' + blocks.length + ' question blocks · ' + chosen + ' pt. Unused pages remain blank.';
   }
   $('generate').addEventListener('click', render);
