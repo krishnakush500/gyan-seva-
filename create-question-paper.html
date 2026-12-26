@@ -87,6 +87,10 @@
     .section-column { min-width:0; min-height:0; padding-right:3mm }
     .section-column + .section-column { border-left:1px solid #333; padding-left:3mm; padding-right:0 }
     .section-column .question { margin:0 0 2mm; padding-left:5mm; text-indent:-5mm; line-height:var(--leading) }
+    .fraction { display:inline-flex; flex-direction:column; vertical-align:middle; align-items:center; line-height:1.05; text-indent:0; font-size:.92em; margin:0 .08em }
+    .fraction .numerator { border-bottom:1px solid currentColor; padding:0 .16em .08em }
+    .fraction .denominator { padding:.08em .16em 0 }
+    .fraction .fraction-slash { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
     #pages { --leading:1.38 }
     .question, .instructions li { line-height:var(--leading) }
     .format-tools { display:grid; gap:10px; margin:12px 0 }
@@ -446,6 +450,20 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
     if(current.some(s => s.trim())) blocks.push(current.join('\n').trim());
     return blocks;
   }
+  function questionText(text) {
+    const q = element('div','question');
+    const fraction = /((?:√?[\p{L}\d]+(?:[²³⁰¹⁴⁵⁶⁷⁸⁹]+)?|\([^()\n]+\)))\/((?:√?[\p{L}\d]+(?:[²³⁰¹⁴⁵⁶⁷⁸⁹]+)?|\([^()\n]+\)))/gu;
+    let last = 0;
+    for(const match of text.matchAll(fraction)) {
+      q.append(document.createTextNode(text.slice(last,match.index)));
+      const frac = element('span','fraction');
+      frac.append(element('span','numerator',match[1]), element('span','fraction-slash','/'), element('span','denominator',match[2]));
+      q.append(frac);
+      last = match.index + match[0].length;
+    }
+    q.append(document.createTextNode(text.slice(last)));
+    return q;
+  }
   function questionPage(n, size) {
     const inner = makeSheet(n);
     inner.classList.add('section-inner');
@@ -515,7 +533,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
       while($('pages').children.length > 1) $('pages').lastElementChild.remove();
       let n = 2, page = questionPage(n,size), column = 0, failed = false;
       for(const block of blocks) {
-        const q = element('div','question',block);
+        const q = questionText(block);
         page.columns[column].append(q);
         if(!fits(page.columns[column],q)) {
           q.remove();
