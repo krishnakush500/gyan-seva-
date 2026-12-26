@@ -90,6 +90,10 @@
     .section-b { position:relative; z-index:1; font-size:11pt; margin-top:3mm }
     .section-b.start { border-top:1px solid #333; padding-top:2mm }
     .section-b .question { padding-left:5mm; text-indent:-5mm; line-height:var(--leading); margin-bottom:3mm }
+    .section-b .question[data-marks] { position:relative; padding-right:9mm }
+    .section-b .question[data-marks]::after { content:attr(data-marks); position:absolute; right:0; top:0; text-indent:0 }
+    .heading-with-marks { position:relative }
+    .heading-with-marks .section-marks { position:absolute; right:0; bottom:0; float:none }
     .option-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); column-gap:2mm; row-gap:.5mm; text-indent:0; margin-top:.7mm }
     .option-grid .option { min-width:0; white-space:nowrap; text-indent:0 }
     .option-grid.two { grid-template-columns:repeat(2,minmax(0,1fr)) }
@@ -175,6 +179,14 @@ Question Nos. 1 to 30 are Short Answer Type Questions. Answer any 15 questions. 
       <label for="sectionBMarks">Marks line</label><input id="sectionBMarks" value="15 × 2 = 30">
       <label for="questionsB">Section B questions</label>
       <textarea id="questionsB" rows="10" placeholder="1. प्रश्न यहाँ लिखें&#10;English question here"></textarea>
+      <hr>
+      <h2>Long Answer Questions</h2>
+      <label for="longName">Heading</label><textarea id="longName" rows="2">दीर्घ उत्तरीय प्रश्न / Long Answer Type Questions</textarea>
+      <label for="longIntro">Instructions</label><textarea id="longIntro" rows="3">प्रश्न संख्या 31 से 38 तक दीर्घ उत्तरीय प्रश्न हैं। इनमें से किन्हीं 4 प्रश्नों के उत्तर दें। प्रत्येक प्रश्न के लिए 5 अंक निर्धारित हैं।
+Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. Each question carries 5 marks.</textarea>
+      <label for="longTotal">Total marks line</label><input id="longTotal" value="4 × 5 = 20">
+      <label for="longMarks">Marks per question</label><input id="longMarks" value="5">
+      <label for="questionsLong">Long-answer questions</label><textarea id="questionsLong" rows="10" placeholder="31. प्रश्न यहाँ लिखें&#10;English question here"></textarea>
       <small>Start each question with 1., 2., 3. or Q1. Options can go on the following lines. Unnumbered questions can be separated by blank lines.</small>
       <hr>
       <h2>4. Text formatting</h2>
@@ -196,7 +208,7 @@ Question Nos. 1 to 30 are Short Answer Type Questions. Answer any 15 questions. 
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','questionsB'];
+  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','questionsB','longName','longIntro','longTotal','longMarks','questionsLong'];
   let logo = '', ready = false, previewValid = false;
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
@@ -579,8 +591,11 @@ Question Nos. 1 to 30 are Short Answer Type Questions. Answer any 15 questions. 
     }
   }
   function addSectionB() {
-    const blocks = value('questionsB') ? parseQuestions(value('questionsB')) : [];
-    if(!blocks.length) return true;
+    const sections = [
+      {name:'sectionBName',intro:'sectionBIntro',total:'sectionBMarks',questions:'questionsB'},
+      {name:'longName',intro:'longIntro',total:'longTotal',questions:'questionsLong',marks:'longMarks'}
+    ].filter(s => value(s.questions));
+    if(!sections.length) return true;
     const pages = $('pages');
     const sheets = Array.from(pages.querySelectorAll('.sheet'));
     let last = sheets.length - 1;
@@ -598,12 +613,17 @@ Question Nos. 1 to 30 are Short Answer Type Questions. Answer any 15 questions. 
     right.replaceChildren(...questions.slice(split));
     columns.style.flex = '0 0 auto';
     columns.style.gridTemplateRows = 'auto';
-    const createB = (start) => {
+    const createB = (start, section) => {
       const body = element('div',start ? 'section-b start' : 'section-b');
       if(start) {
-        if(value('sectionBName')) body.append(element('div','section-heading',value('sectionBName')));
-        const intro = element('div','section-intro',value('sectionBIntro'));
-        if(value('sectionBMarks')) intro.append(element('span','section-marks',value('sectionBMarks')));
+        if(value(section.name)) {
+          const heading = element('div',section.marks ? 'heading-with-marks' : '');
+          heading.append(element('div','section-heading',value(section.name)));
+          if(section.marks && value(section.total)) heading.append(element('span','section-marks',value(section.total)));
+          body.append(heading);
+        }
+        const intro = element('div','section-intro',value(section.intro));
+        if(!section.marks && value(section.total)) intro.append(element('span','section-marks',value(section.total)));
         body.append(intro);
       }
       inner.append(body);
@@ -614,23 +634,26 @@ Question Nos. 1 to 30 are Short Answer Type Questions. Answer any 15 questions. 
       inner = makeSheet(pages.children.length + 1);
       return true;
     };
-    let body = createB(true);
-    if(!fits(inner,body)) {
-      body.remove();
-      if(!nextPage()) return false;
-      body = createB(true);
-    }
-    for(const block of blocks) {
-      const q = questionText(block);
-      body.append(q);
+    for(const section of sections) {
+      let body = createB(true,section);
       if(!fits(inner,body)) {
-        q.remove();
-        const moveHeading = body.classList.contains('start') && !body.querySelector('.question');
-        if(!body.children.length || moveHeading) body.remove();
+        body.remove();
         if(!nextPage()) return false;
-        body = createB(moveHeading);
+        body = createB(true,section);
+      }
+      for(const block of parseQuestions(value(section.questions))) {
+        const q = questionText(block);
+        if(section.marks && value(section.marks)) q.dataset.marks = value(section.marks);
         body.append(q);
-        if(!fits(inner,body)) return false;
+        if(!fits(inner,body)) {
+          q.remove();
+          const moveHeading = body.classList.contains('start') && !body.querySelector('.question');
+          if(!body.children.length || moveHeading) body.remove();
+          if(!nextPage()) return false;
+          body = createB(moveHeading,section);
+          body.append(q);
+          if(!fits(inner,body)) return false;
+        }
       }
     }
     while(pages.children.length < 8) makeSheet(pages.children.length + 1);
