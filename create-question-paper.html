@@ -466,8 +466,8 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     const codeRow = element('div','code-row');
     codeRow.append(element('div','code-label','विषय कोड:\nSubject Code:'), element('span','code',value('code')));
     left.append(codeRow);
-    const questionCount = value('questions') ? parseQuestions(value('questions')).length : 0;
-    left.append(element('div','','कुल प्रश्न: ' + questionCount), element('div','','Total Questions: ' + questionCount));
+    const questionSummary = value('marks').split('=')[0].trim();
+    left.append(element('div','','कुल प्रश्न: ' + questionSummary), element('div','','Total Questions: ' + questionSummary));
     left.append(element('div','','(समय : ' + value('timeHindi') + ')'), element('div','','[Time : ' + value('time') + ']'));
     const center = element('div','center meta-center');
     center.append(element('div','','( ' + value('mode') + ' )'), element('div','subject-name',value('subject')), element('div','subject-name',value('subjectHindi')));
