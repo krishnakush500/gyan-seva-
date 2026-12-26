@@ -33,26 +33,34 @@
     #pages { width:210mm; margin:0 auto; color:#111; font-family:"Times New Roman", "Nirmala UI", serif }
     .sheet { width:210mm; height:297mm; background:white; padding:12mm; position:relative; margin:0 0 14px; box-shadow:0 2px 12px #20304025; overflow:hidden; display:flex; flex-direction:column }
     .sheet-inner { flex:1; min-height:0; position:relative }
-    .mast { display:grid; grid-template-columns:18mm 1fr 34mm; align-items:center; background:#56585a; color:white; min-height:23mm; border:1px solid #555; text-align:center; font-family:Arial, "Nirmala UI", sans-serif }
+    .mast { display:grid; grid-template-columns:24mm minmax(0,1fr) 44mm; align-items:center; background:#56585a; color:white; min-height:23mm; border:1px solid #555; text-align:center; font-family:Arial, "Nirmala UI", sans-serif }
+    .mast > .logo { width:100%; height:100%; min-height:23mm; border:1px solid #555; border-radius:0; background:white }
+    .logo img { width:21mm; height:21mm; border-radius:50% }
     .logo { width:15mm; height:15mm; border:2px double #555; border-radius:50%; background:white; color:#333; display:grid; place-items:center; margin:auto; font:bold 14pt Arial; overflow:hidden }
     .logo img { width:100%; height:100%; object-fit:contain }
-    .brand { font-weight:800; font-size:19pt; line-height:1.12; overflow-wrap:anywhere }
-    .address { font-size:10pt; font-weight:650; margin-top:2mm }
+    .brand { font-weight:800; font-size:18pt; line-height:1.12; white-space:nowrap; overflow-wrap:anywhere }
+    .address { font-size:10pt; font-weight:650; margin-top:1.5mm; overflow-wrap:anywhere }
     .helpline { border-left:1px solid white; padding:2mm 1mm; font-size:9pt; font-weight:bold; overflow-wrap:anywhere }
     .helpline b { display:block; background:white; color:#333; border-radius:20px; padding:1mm; margin-bottom:2mm }
     .serial { font-size:10pt; font-weight:bold; margin:2mm 0 1mm }
     .exam-title { font:800 16pt Arial, "Nirmala UI", sans-serif; text-align:center; margin:1mm 0 }
     .hindi-title { font:bold 18pt "Nirmala UI", sans-serif; text-align:center; margin:1mm 0 2mm }
-    .meta { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:2mm; align-items:center; font-size:10pt; line-height:1.45 }
+    .meta { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1.35fr) minmax(0,.85fr); gap:1mm; align-items:center; font-size:10pt; line-height:1.35 }
+    .meta > div, .serial, .exam-title, .hindi-title { min-width:0; overflow-wrap:anywhere }
+    .meta-left { font-size:9pt; line-height:1.45 }
+    .meta-left .code { float:right; margin-left:1mm; font-size:11pt }
+    .meta-left .code-label { font-size:10pt; font-weight:bold; line-height:1.15; margin-bottom:5mm; white-space:pre-line }
+    .meta-center { font-size:11pt; line-height:1.65 }
+    .meta-right { font-size:9pt; line-height:1.4 }
     .center { text-align:center }
     .right { text-align:right }
     .code { display:inline-block; border:1px solid #333; border-radius:3mm; padding:1mm 2mm; font-weight:bold }
-    .set { border:1px solid #555; text-align:center; display:inline-block; padding:1mm 2mm; font-size:8pt; line-height:1.3 }
+    .set { border:1px solid #555; text-align:center; display:inline-block; padding:1mm; font-size:6pt; line-height:1.2; max-width:100% }
     .set strong { display:block; background:#111; color:white; font-size:22pt; margin-top:1mm; padding:0 2mm }
     .rule { border-top:3px double #222; margin:2mm 0 }
     .instruction-title { text-align:center; font-size:13pt; font-weight:bold; margin:2mm 0 }
-    .instructions { margin:0; padding-left:7mm; font-size:10pt; line-height:1.38 }
-    .instructions li { padding-left:1mm; margin:0 0 1.7mm; white-space:pre-line }
+    .instructions { margin:0; padding-left:7mm; font-size:9pt; line-height:1.32 }
+    .instructions li { padding-left:1mm; margin:0 0 1.5mm; white-space:pre-line; overflow-wrap:anywhere }
     .watermark { position:absolute; top:46%; left:50%; transform:translate(-50%,-50%) rotate(-25deg); border:3px double #ddd; border-radius:50%; width:68mm; height:68mm; display:grid; place-items:center; text-align:center; font:bold 18pt Arial; color:#ddd; opacity:.55; pointer-events:none; z-index:0; overflow:hidden }
     .cover-content { position:relative; z-index:1 }
     .running { font-size:10pt; font-weight:bold; text-align:center; border-bottom:1px solid #444; padding-bottom:2mm; margin-bottom:4mm }
@@ -90,11 +98,12 @@
         <div><label for="mode">Exam type</label><input id="mode" value="ANNUAL / वार्षिक"></div>
         <div class="full"><label for="subject">Subject</label><input id="subject" value="MATHEMATICS (Compulsory)"></div>
         <div class="full"><label for="subjectHindi">Subject in Hindi</label><input id="subjectHindi" value="गणित (अनिवार्य)"></div>
-        <div><label for="code">Subject code</label><input id="code" value="110"></div>
+        <div><label for="code">Subject code (3 digits)</label><input id="code" value="110" inputmode="numeric" maxlength="3"></div>
         <div><label for="set">Set code</label><input id="set" value="A"></div>
         <div><label for="marks">Full marks</label><input id="marks" value="100"></div>
         <div><label for="time">Duration</label><input id="time" value="3 Hours 15 Minutes"></div>
-        <div class="full"><label for="serial">Booklet serial number</label><input id="serial" value="1109502530"></div>
+        <div class="full"><label for="timeHindi">Duration in Hindi</label><input id="timeHindi" value="3 घंटे 15 मिनट"></div>
+        <div class="full"><label for="serial">Booklet serial number</label><input id="serial" readonly><button id="newSerial" class="secondary" type="button">Generate new serial</button></div>
       </div>
       <hr>
       <h2>2. Instructions</h2>
@@ -123,8 +132,20 @@
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','serial','instructions','questions'];
+  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions'];
   let logo = '', ready = false;
+  function newSerial() {
+    const prefix = $('code').value.replace(/\D/g,'').slice(0,3);
+    $('serial').value = prefix.length === 3
+      ? prefix + String(Math.floor(Math.random() * 10000000)).padStart(7,'0')
+      : '';
+  }
+  newSerial();
+  $('code').addEventListener('input', () => {
+    $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
+    newSerial();
+  });
+  $('newSerial').addEventListener('click', () => { newSerial(); dirty(); });
   const params = new URLSearchParams(location.search);
   ['name','location','phone'].forEach(id => { if(params.get(id)) $(id).value = params.get(id); });
   if(params.get('logo') && /^(https?:|data:image\/)/i.test(params.get('logo'))) logo = params.get('logo');
@@ -174,22 +195,26 @@
     content.append(element('div','exam-title', [value('exam'),value('year')].filter(Boolean).join(' - ')));
     content.append(element('div','hindi-title', [value('hindi'),value('year')].filter(Boolean).join(' - ')));
     const meta = element('div','meta');
-    const left = element('div');
-    left.append(element('b','','विषय कोड / Subject Code: '), element('span','code',value('code')));
+    const left = element('div','meta-left');
+    left.append(element('span','code',value('code')), element('div','code-label','विषय कोड:\nSubject Code:'));
     const questionCount = value('questions') ? parseQuestions(value('questions')).length : 0;
-    left.append(element('div','','कुल प्रश्न / Total Questions: ' + questionCount));
-    left.append(element('div','','समय / Time: ' + value('time')));
-    const center = element('div','center');
-    center.append(element('div','','( ' + value('mode') + ' )'), element('b','',value('subject')), element('div','',value('subjectHindi')));
-    const right = element('div','right');
-    const set = element('div','set','Question Booklet Set Code');
+    left.append(element('div','','कुल प्रश्न: ' + questionCount), element('div','','Total Questions: ' + questionCount));
+    left.append(element('div','','(समय : ' + value('timeHindi') + ')'), element('div','','[Time : ' + value('time') + ']'));
+    const center = element('div','center meta-center');
+    center.append(element('div','','( ' + value('mode') + ' )'), element('div','',value('subject')), element('div','',value('subjectHindi')));
+    const right = element('div','right meta-right');
+    const set = element('div','set','प्रश्न पुस्तिका सेट कोड');
+    set.append(element('div','','Question Booklet Set Code'));
     set.append(element('strong','',value('set')));
-    right.append(set, element('div','','Total Printed Pages : 8'), element('div','','Full Marks : ' + value('marks')));
+    right.append(set, element('div','','कुल मुद्रित पृष्ठ : 8'), element('div','','Total Printed Pages : 8'), element('div','','(पूर्णांक : ' + value('marks') + ')'), element('div','','[Full Marks : ' + value('marks') + ']'));
     meta.append(left, center, right);
     content.append(meta, element('div','rule'), element('div','instruction-title','परीक्षार्थियों के लिए निर्देश / Instructions for the candidates:'));
     const list = element('ol','instructions');
-    value('instructions').split(/\r?\n/).filter(s => s.trim()).forEach(s => list.append(element('li','',s.trim())));
+    value('instructions').split(/\r?\n/).filter(s => s.trim()).forEach(s => list.append(element('li','',s.trim().replace(/ \/ /g,'\n'))));
     content.append(list);
+    const brandText = mast.querySelector('.brand');
+    for(let pt = 18; pt > 10 && brandText.scrollWidth > brandText.clientWidth; pt--) brandText.style.fontSize = pt + 'pt';
+    if(brandText.scrollWidth > brandText.clientWidth) brandText.style.whiteSpace = 'normal';
     return content;
   }
   function parseQuestions(raw) {
@@ -244,6 +269,10 @@
     }
   }
   function render() {
+    if(!/^\d{3}$/.test(value('code'))) {
+      $('status').textContent = 'Enter a 3-digit subject code.';
+      $('print').disabled = true; ready = false; return;
+    }
     ready = false; $('print').disabled = true; $('pages').replaceChildren();
     const coverContent = cover();
     if(!fits(coverContent.parentElement, coverContent)) {
