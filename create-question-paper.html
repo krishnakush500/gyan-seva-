@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create Question Paper | GYAN SEVA</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; font-family:system-ui, sans-serif; color:#17283a; background:#eef2f5 }
+    .app { max-width:1500px; margin:auto; padding:24px }
+    .top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:20px }
+    h1 { font-size:1.65rem; margin:0 0 4px }
+    .muted, small { color:#526477; font-size:.85rem }
+    a { color:#12645d }
+    .layout { display:grid; grid-template-columns:minmax(290px, 390px) minmax(0, 1fr); gap:22px; align-items:start }
+    .panel { background:white; padding:20px; border:1px solid #d6e0e6; border-radius:16px }
+    h2 { font-size:1.1rem; margin:0 0 14px }
+    .fields { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+    label { display:block; font-size:.8rem; font-weight:650; margin-bottom:5px }
+    .full { grid-column:1 / -1 }
+    input, textarea { width:100%; border:1px solid #b9c9d3; border-radius:8px; padding:9px; font:inherit; font-size:.9rem; background:white; color:#17283a }
+    textarea { resize:vertical; line-height:1.45 }
+    hr { border:0; border-top:1px solid #d6e0e6; margin:18px 0 }
+    button { border:0; border-radius:9px; padding:11px 15px; cursor:pointer; font:inherit; font-weight:650 }
+    .primary { background:#0f766e; color:white }
+    .secondary { background:#dce8ec; color:#203a46 }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px }
+    button:disabled { opacity:.5; cursor:default }
+    .status { font-size:.85rem; margin:12px 0 0; line-height:1.5 }
+    .preview-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px }
+    .preview-head h2 { margin:0 }
+    .preview-scroll { overflow:auto; padding:2px 2px 16px }
+    #pages { width:210mm; margin:0 auto; color:#111; font-family:"Times New Roman", "Nirmala UI", serif }
+    .sheet { width:210mm; height:297mm; background:white; padding:12mm; position:relative; margin:0 0 14px; box-shadow:0 2px 12px #20304025; overflow:hidden; display:flex; flex-direction:column }
+    .sheet-inner { flex:1; min-height:0; position:relative }
+    .mast { display:grid; grid-template-columns:18mm 1fr 34mm; align-items:center; background:#56585a; color:white; min-height:23mm; border:1px solid #555; text-align:center; font-family:Arial, "Nirmala UI", sans-serif }
+    .logo { width:15mm; height:15mm; border:2px double #555; border-radius:50%; background:white; color:#333; display:grid; place-items:center; margin:auto; font:bold 14pt Arial; overflow:hidden }
+    .logo img { width:100%; height:100%; object-fit:contain }
+    .brand { font-weight:800; font-size:19pt; line-height:1.12; overflow-wrap:anywhere }
+    .address { font-size:10pt; font-weight:650; margin-top:2mm }
+    .helpline { border-left:1px solid white; padding:2mm 1mm; font-size:9pt; font-weight:bold; overflow-wrap:anywhere }
+    .helpline b { display:block; background:white; color:#333; border-radius:20px; padding:1mm; margin-bottom:2mm }
+    .serial { font-size:10pt; font-weight:bold; margin:2mm 0 1mm }
+    .exam-title { font:800 16pt Arial, "Nirmala UI", sans-serif; text-align:center; margin:1mm 0 }
+    .hindi-title { font:bold 18pt "Nirmala UI", sans-serif; text-align:center; margin:1mm 0 2mm }
+    .meta { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:2mm; align-items:center; font-size:10pt; line-height:1.45 }
+    .center { text-align:center }
+    .right { text-align:right }
+    .code { display:inline-block; border:1px solid #333; border-radius:3mm; padding:1mm 2mm; font-weight:bold }
+    .set { border:1px solid #555; text-align:center; display:inline-block; padding:1mm 2mm; font-size:8pt; line-height:1.3 }
+    .set strong { display:block; background:#111; color:white; font-size:22pt; margin-top:1mm; padding:0 2mm }
+    .rule { border-top:3px double #222; margin:2mm 0 }
+    .instruction-title { text-align:center; font-size:13pt; font-weight:bold; margin:2mm 0 }
+    .instructions { margin:0; padding-left:7mm; font-size:10pt; line-height:1.38 }
+    .instructions li { padding-left:1mm; margin:0 0 1.7mm; white-space:pre-line }
+    .watermark { position:absolute; top:46%; left:50%; transform:translate(-50%,-50%) rotate(-25deg); border:3px double #ddd; border-radius:50%; width:68mm; height:68mm; display:grid; place-items:center; text-align:center; font:bold 18pt Arial; color:#ddd; opacity:.55; pointer-events:none; z-index:0; overflow:hidden }
+    .cover-content { position:relative; z-index:1 }
+    .running { font-size:10pt; font-weight:bold; text-align:center; border-bottom:1px solid #444; padding-bottom:2mm; margin-bottom:4mm }
+    .question { white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 3mm; line-height:1.38; break-inside:avoid }
+    .page-number { border-top:1px solid #777; text-align:center; font-size:9pt; padding-top:2mm; margin-top:2mm }
+    @media(max-width:850px) { .layout { grid-template-columns:1fr } .app { padding:12px } }
+    @page { size:A4 portrait; margin:0 }
+    @media print {
+      html, body { margin:0 !important; padding:0 !important; background:white !important }
+      .app, .layout, .preview-scroll { display:block; padding:0; margin:0; width:auto; max-width:none; overflow:visible }
+      .top, .panel, .preview-head { display:none !important }
+      #pages { margin:0; width:210mm }
+      .sheet { margin:0; box-shadow:none; break-after:page; page-break-after:always; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+      .sheet:last-child { break-after:auto; page-break-after:auto }
+    }
+  </style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <div><h1>Create Question Paper</h1><div class="muted">GYAN SEVA · 8 pages · A4</div></div>
+    <a href="connected.html">← Connected Coachings</a>
+  </header>
+  <div class="layout">
+    <section class="panel">
+      <h2>1. Paper details</h2>
+      <div class="fields">
+        <div class="full"><label for="name">Coaching name</label><input id="name" value="Quest Coaching Centre"></div>
+        <div class="full"><label for="location">Address / location</label><input id="location" placeholder="Block More, Gopalganj – 841428"></div>
+        <div class="full"><label for="phone">Helpline number</label><input id="phone" type="tel"></div>
+        <div class="full"><label for="logoFile">Logo (optional)</label><input id="logoFile" type="file" accept="image/*"></div>
+        <div class="full"><label for="exam">Examination title</label><input id="exam" value="SECONDARY SCHOOL EXAMINATION"></div>
+        <div class="full"><label for="hindi">Hindi title</label><input id="hindi" value="माध्यमिक स्कूल परीक्षा"></div>
+        <div><label for="year">Year</label><input id="year" value="2027"></div>
+        <div><label for="mode">Exam type</label><input id="mode" value="ANNUAL / वार्षिक"></div>
+        <div class="full"><label for="subject">Subject</label><input id="subject" value="MATHEMATICS (Compulsory)"></div>
+        <div class="full"><label for="subjectHindi">Subject in Hindi</label><input id="subjectHindi" value="गणित (अनिवार्य)"></div>
+        <div><label for="code">Subject code</label><input id="code" value="110"></div>
+        <div><label for="set">Set code</label><input id="set" value="A"></div>
+        <div><label for="marks">Full marks</label><input id="marks" value="100"></div>
+        <div><label for="time">Duration</label><input id="time" value="3 Hours 15 Minutes"></div>
+        <div class="full"><label for="serial">Booklet serial number</label><input id="serial" value="1109502530"></div>
+      </div>
+      <hr>
+      <h2>2. Instructions</h2>
+      <label for="instructions">One instruction per line</label>
+      <textarea id="instructions" rows="9">परीक्षार्थी प्रश्न पुस्तिका पर दिए गए निर्देश ध्यानपूर्वक पढ़ें। / Read the instructions carefully.
+परीक्षार्थी यथासंभव अपने शब्दों में उत्तर दें। / Answer in your own words as far as practicable.
+दाहिनी ओर दिए गए अंक पूर्णांक दर्शाते हैं। / Figures in the right-hand margin indicate full marks.
+सभी प्रश्नों को ध्यान से पढ़ें। / Read all questions carefully.
+इलेक्ट्रॉनिक उपकरणों का उपयोग वर्जित है। / Electronic devices are prohibited.</textarea>
+      <hr>
+      <h2>3. Paste questions</h2>
+      <label for="questions">Questions and options</label>
+      <textarea id="questions" rows="14" placeholder="1. प्रश्न यहाँ लिखें&#10;(A) विकल्प 1  (B) विकल्प 2&#10;&#10;2. अगला प्रश्न यहाँ लिखें"></textarea>
+      <small>Start each question with 1., 2., 3. or Q1. Options can go on the following lines. Unnumbered questions can be separated by blank lines.</small>
+      <div class="actions">
+        <button class="primary" id="generate" type="button">Generate preview</button>
+        <button class="secondary" id="print" type="button" disabled>Save / Download PDF</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+    <section>
+      <div class="preview-head"><h2>Paper preview</h2><span class="muted">A4 · 8 pages</span></div>
+      <div class="preview-scroll"><div id="pages"></div></div>
+    </section>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','serial','instructions','questions'];
+  let logo = '', ready = false;
+  const params = new URLSearchParams(location.search);
+  ['name','location','phone'].forEach(id => { if(params.get(id)) $(id).value = params.get(id); });
+  if(params.get('logo') && /^(https?:|data:image\/)/i.test(params.get('logo'))) logo = params.get('logo');
+  function element(tag, cls, value) {
+    const el = document.createElement(tag);
+    if(cls) el.className = cls;
+    if(value !== undefined) el.textContent = value;
+    return el;
+  }
+  function value(id) { return $(id).value.trim(); }
+  function dirty() {
+    ready = false;
+    $('print').disabled = true;
+    $('status').textContent = 'Details changed. Generate preview to update the paper.';
+  }
+  ids.forEach(id => $(id).addEventListener('input', dirty));
+  $('logoFile').addEventListener('change', () => {
+    const file = $('logoFile').files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { logo = reader.result; dirty(); };
+    reader.readAsDataURL(file);
+  });
+  function makeSheet(n) {
+    const sheet = element('article','sheet');
+    const inner = element('div','sheet-inner');
+    sheet.append(inner, element('div','page-number', 'Page ' + n + ' / 8'));
+    $('pages').append(sheet);
+    return inner;
+  }
+  function cover() {
+    const inner = makeSheet(1);
+    inner.append(element('div','watermark',value('name')));
+    const content = element('div','cover-content');
+    inner.append(content);
+    const mast = element('div','mast');
+    const logoBox = element('div','logo');
+    if(logo) {
+      const img = element('img'); img.src = logo; img.alt = 'Coaching logo'; logoBox.append(img);
+    } else logoBox.textContent = value('name').split(/\s+/).filter(Boolean).slice(0,3).map(w => w[0]).join('').toUpperCase();
+    const brand = element('div');
+    brand.append(element('div','brand',value('name').toUpperCase()), element('div','address',value('location')));
+    const help = element('div','helpline');
+    help.append(element('b','','Helpline No.'), document.createTextNode(value('phone') || '—'));
+    mast.append(logoBox, brand, help);
+    content.append(mast, element('div','serial','प्रश्न पुस्तिका क्रमांक / Question Booklet Serial No. : ' + value('serial')));
+    content.append(element('div','exam-title', [value('exam'),value('year')].filter(Boolean).join(' - ')));
+    content.append(element('div','hindi-title', [value('hindi'),value('year')].filter(Boolean).join(' - ')));
+    const meta = element('div','meta');
+    const left = element('div');
+    left.append(element('b','','विषय कोड / Subject Code: '), element('span','code',value('code')));
+    const questionCount = value('questions') ? parseQuestions(value('questions')).length : 0;
+    left.append(element('div','','कुल प्रश्न / Total Questions: ' + questionCount));
+    left.append(element('div','','समय / Time: ' + value('time')));
+    const center = element('div','center');
+    center.append(element('div','','( ' + value('mode') + ' )'), element('b','',value('subject')), element('div','',value('subjectHindi')));
+    const right = element('div','right');
+    const set = element('div','set','Question Booklet Set Code');
+    set.append(element('strong','',value('set')));
+    right.append(set, element('div','','Total Printed Pages : 8'), element('div','','Full Marks : ' + value('marks')));
+    meta.append(left, center, right);
+    content.append(meta, element('div','rule'), element('div','instruction-title','परीक्षार्थियों के लिए निर्देश / Instructions for the candidates:'));
+    const list = element('ol','instructions');
+    value('instructions').split(/\r?\n/).filter(s => s.trim()).forEach(s => list.append(element('li','',s.trim())));
+    content.append(list);
+    return content;
+  }
+  function parseQuestions(raw) {
+    const lines = raw.replace(/\r/g,'').split('\n');
+    const start = /^\s*(?:Q(?:uestion)?\s*)?\d{1,4}[.)](?:\s|$)/i;
+    if(!lines.some(s => start.test(s))) return raw.trim().split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    const blocks = [];
+    let current = [];
+    lines.forEach(line => {
+      if(start.test(line) && current.some(s => s.trim())) { blocks.push(current.join('\n').trim()); current = []; }
+      current.push(line);
+    });
+    if(current.some(s => s.trim())) blocks.push(current.join('\n').trim());
+    return blocks;
+  }
+  function questionPage(n, size) {
+    const inner = makeSheet(n);
+    inner.append(element('div','running',value('name') + ' · ' + value('subject')));
+    const body = element('div');
+    body.style.fontSize = size + 'pt';
+    inner.append(body);
+    return {inner, body};
+  }
+  function fits(inner, last) {
+    return last.getBoundingClientRect().bottom <= inner.getBoundingClientRect().bottom + 0.5;
+  }
+  function balancePages(size) {
+    const groups = Array.from($('pages').querySelectorAll('.sheet')).slice(1).map(sheet =>
+      Array.from(sheet.querySelectorAll('.question')).map(q => ({
+        text:q.textContent, height:q.getBoundingClientRect().height + parseFloat(getComputedStyle(q).marginBottom)
+      }))
+    ).filter(group => group.length);
+    const height = group => group.reduce((sum, q) => sum + q.height, 0);
+    while(groups.length < 7) {
+      let index = -1;
+      groups.forEach((g, i) => {
+        if(g.length > 1 && (index < 0 || height(g) > height(groups[index]))) index = i;
+      });
+      if(index < 0) break;
+      const group = groups[index], half = height(group) / 2;
+      let split = 1, sum = group[0].height, best = Math.abs(sum - half);
+      for(let i = 2; i < group.length; i++) {
+        sum += group[i - 1].height;
+        if(Math.abs(sum - half) < best) { split = i; best = Math.abs(sum - half); }
+      }
+      groups.splice(index, 1, group.slice(0, split), group.slice(split));
+    }
+    while($('pages').children.length > 1) $('pages').lastElementChild.remove();
+    for(let i = 0; i < 7; i++) {
+      const page = questionPage(i + 2, size);
+      (groups[i] || []).forEach(q => page.body.append(element('div','question',q.text)));
+    }
+  }
+  function render() {
+    ready = false; $('print').disabled = true; $('pages').replaceChildren();
+    const coverContent = cover();
+    if(!fits(coverContent.parentElement, coverContent)) {
+      $('status').textContent = 'Cover is too full. Shorten the instructions or details and generate again.';
+      return;
+    }
+    const raw = value('questions');
+    const blocks = raw ? parseQuestions(raw) : [];
+    if(!blocks.length) {
+      $('status').textContent = 'Paste at least one question to generate the 8-page PDF.';
+      return;
+    }
+    let success = false, chosen = 12;
+    for(const size of [12,11,10,9]) {
+      while($('pages').children.length > 1) $('pages').lastElementChild.remove();
+      let n = 2, page = questionPage(n,size), failed = false;
+      for(const block of blocks) {
+        const q = element('div','question',block);
+        page.body.append(q);
+        if(!fits(page.inner,q)) {
+          q.remove();
+          if(!page.body.children.length || n >= 8) { failed = true; break; }
+          page = questionPage(++n,size);
+          page.body.append(q);
+          if(!fits(page.inner,q)) { failed = true; break; }
+        }
+      }
+      if(!failed) {
+        while(n < 8) questionPage(++n,size);
+        success = true; chosen = size; break;
+      }
+    }
+    if(!success) {
+      $('pages').replaceChildren(); cover();
+      $('status').textContent = 'Questions do not fit in seven question pages even at 9 pt. Shorten the questions or remove some and generate again.';
+      return;
+    }
+    balancePages(chosen);
+    ready = true; $('print').disabled = false;
+    $('status').textContent = 'Ready · 8 A4 pages · ' + blocks.length + ' question blocks · ' + chosen + ' pt. Unused pages remain blank.';
+  }
+  $('generate').addEventListener('click', render);
+  $('print').addEventListener('click', () => {
+    if(!ready) return;
+    document.title = (value('subject') || 'Question Paper') + ' - ' + value('name');
+    window.print();
+  });
+  cover();
+  $('status').textContent = 'Fill in details and paste questions, then generate the preview.';
+</script>
+</body>
+</html>
