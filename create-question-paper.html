@@ -87,6 +87,9 @@
     .section-column { min-width:0; min-height:0; padding-right:3mm }
     .section-column + .section-column { border-left:1px solid #333; padding-left:3mm; padding-right:0 }
     .section-column .question { margin:0 0 2mm; padding-left:5mm; text-indent:-5mm; line-height:var(--leading) }
+    .section-b { position:relative; z-index:1; font-size:11pt; margin-top:3mm }
+    .section-b.start { border-top:1px solid #333; padding-top:2mm }
+    .section-b .question { padding-left:5mm; text-indent:-5mm; line-height:var(--leading); margin-bottom:3mm }
     .option-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); column-gap:2mm; row-gap:.5mm; text-indent:0; margin-top:.7mm }
     .option-grid .option { min-width:0; white-space:nowrap; text-indent:0 }
     .option-grid.two { grid-template-columns:repeat(2,minmax(0,1fr)) }
@@ -161,6 +164,17 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
       <div><label for="sectionMarks">Section marks line</label><input id="sectionMarks" value="50 × 1 = 50"></div>
       <label for="questions">Questions and options</label>
       <textarea id="questions" rows="14" placeholder="1. प्रश्न यहाँ लिखें&#10;(A) विकल्प 1  (B) विकल्प 2&#10;&#10;2. अगला प्रश्न यहाँ लिखें"></textarea>
+      <hr>
+      <h2>Section B · Short answers</h2>
+      <label for="sectionBName">Section B heading</label>
+      <textarea id="sectionBName" rows="2">खण्ड – ब / SECTION – B
+लघु उत्तरीय प्रश्न / Short Answer Type Questions</textarea>
+      <label for="sectionBIntro">Instructions</label>
+      <textarea id="sectionBIntro" rows="3">प्रश्न संख्या 1 से 30 तक लघु उत्तरीय प्रश्न हैं। इनमें से किन्हीं 15 प्रश्नों के उत्तर दें। प्रत्येक प्रश्न के लिए 2 अंक निर्धारित हैं।
+Question Nos. 1 to 30 are Short Answer Type Questions. Answer any 15 questions. Each question carries 2 marks.</textarea>
+      <label for="sectionBMarks">Marks line</label><input id="sectionBMarks" value="15 × 2 = 30">
+      <label for="questionsB">Section B questions</label>
+      <textarea id="questionsB" rows="10" placeholder="1. प्रश्न यहाँ लिखें&#10;English question here"></textarea>
       <small>Start each question with 1., 2., 3. or Q1. Options can go on the following lines. Unnumbered questions can be separated by blank lines.</small>
       <hr>
       <h2>4. Text formatting</h2>
@@ -182,7 +196,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks'];
+  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','questionsB'];
   let logo = '', ready = false, previewValid = false;
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
@@ -564,6 +578,64 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
       (groups[i] || []).forEach(q => page.body.append(element('div','question',q.text)));
     }
   }
+  function addSectionB() {
+    const blocks = value('questionsB') ? parseQuestions(value('questionsB')) : [];
+    if(!blocks.length) return true;
+    const pages = $('pages');
+    const sheets = Array.from(pages.querySelectorAll('.sheet'));
+    let last = sheets.length - 1;
+    while(last > 1 && !sheets[last].querySelector('.section-column .question')) last--;
+    for(let i = sheets.length - 1; i > last; i--) sheets[i].remove();
+    let inner = sheets[last].querySelector('.sheet-inner');
+    const columns = inner.querySelector('.section-columns');
+    const [left,right] = columns.children;
+    const questions = [...left.children,...right.children];
+    const heights = questions.map(q => q.getBoundingClientRect().height + parseFloat(getComputedStyle(q).marginBottom));
+    const half = heights.reduce((a,b) => a + b,0) / 2;
+    let split = 0, sum = 0;
+    while(split < questions.length && sum + heights[split] / 2 <= half) sum += heights[split++];
+    left.replaceChildren(...questions.slice(0,split));
+    right.replaceChildren(...questions.slice(split));
+    columns.style.flex = '0 0 auto';
+    columns.style.gridTemplateRows = 'auto';
+    const createB = (start) => {
+      const body = element('div',start ? 'section-b start' : 'section-b');
+      if(start) {
+        if(value('sectionBName')) body.append(element('div','section-heading',value('sectionBName')));
+        const intro = element('div','section-intro',value('sectionBIntro'));
+        if(value('sectionBMarks')) intro.append(element('span','section-marks',value('sectionBMarks')));
+        body.append(intro);
+      }
+      inner.append(body);
+      return body;
+    };
+    const nextPage = () => {
+      if(pages.children.length >= 8) return false;
+      inner = makeSheet(pages.children.length + 1);
+      return true;
+    };
+    let body = createB(true);
+    if(!fits(inner,body)) {
+      body.remove();
+      if(!nextPage()) return false;
+      body = createB(true);
+    }
+    for(const block of blocks) {
+      const q = questionText(block);
+      body.append(q);
+      if(!fits(inner,body)) {
+        q.remove();
+        const moveHeading = body.classList.contains('start') && !body.querySelector('.question');
+        if(!body.children.length || moveHeading) body.remove();
+        if(!nextPage()) return false;
+        body = createB(moveHeading);
+        body.append(q);
+        if(!fits(inner,body)) return false;
+      }
+    }
+    while(pages.children.length < 8) makeSheet(pages.children.length + 1);
+    return true;
+  }
   function render() {
     previewValid = false;
     if(!/^\d{3}$/.test(value('code'))) {
@@ -611,6 +683,10 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
     if(!success) {
       $('pages').replaceChildren(); cover();
       $('status').textContent = 'Questions do not fit in seven two-column pages at 8 pt. Shorten or remove some questions.';
+      return;
+    }
+    if(!addSectionB()) {
+      $('status').textContent = 'Sections A and B exceed eight pages. Shorten the questions or instructions.';
       return;
     }
     applyLeading();
