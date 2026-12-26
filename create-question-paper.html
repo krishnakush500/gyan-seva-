@@ -7,13 +7,14 @@
   <style>
     * { box-sizing:border-box }
     body { margin:0; font-family:system-ui, sans-serif; color:#17283a; background:#eef2f5 }
-    .app { max-width:1500px; margin:auto; padding:24px }
+    .app { max-width:1500px; margin:auto; padding:24px; height:100dvh; display:flex; flex-direction:column; overflow:hidden }
     .top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:20px }
     h1 { font-size:1.65rem; margin:0 0 4px }
     .muted, small { color:#526477; font-size:.85rem }
     a { color:#12645d }
-    .layout { display:grid; grid-template-columns:minmax(290px, 390px) minmax(0, 1fr); gap:22px; align-items:start }
-    .panel { background:white; padding:20px; border:1px solid #d6e0e6; border-radius:16px }
+    .layout { display:grid; grid-template-columns:minmax(290px, 390px) minmax(0, 1fr); gap:22px; align-items:stretch; flex:1; min-height:0 }
+    .panel { background:white; padding:20px; border:1px solid #d6e0e6; border-radius:16px; overflow:auto; min-height:0 }
+    .preview-pane { display:flex; flex-direction:column; min-width:0; min-height:0 }
     h2 { font-size:1.1rem; margin:0 0 14px }
     .fields { display:grid; grid-template-columns:1fr 1fr; gap:12px }
     label { display:block; font-size:.8rem; font-weight:650; margin-bottom:5px }
@@ -31,9 +32,10 @@
     .preview-head h2 { margin:0 }
     .preview-head { position:sticky; top:0; z-index:10; background:#eef2f5; padding:10px 0; flex-wrap:wrap }
     .zoom-tools input { width:68px; padding:5px }
-    .zoom-tools { display:flex; align-items:center; gap:6px }
+    .zoom-tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+    .zoom-tools label { margin:0 }
     .zoom-tools button { padding:5px 10px }
-    .preview-scroll { overflow:auto; padding:2px 2px 16px }
+    .preview-scroll { overflow:auto; padding:2px 2px 16px; flex:1; min-height:0; overscroll-behavior:contain }
     #pages { width:210mm; margin:0 auto; color:#111; font-family:"Times New Roman", "Nirmala UI", serif }
     .sheet { width:210mm; height:297mm; background:white; padding:12mm; position:relative; margin:0 0 14px; box-shadow:0 2px 12px #20304025; overflow:hidden; display:flex; flex-direction:column }
     .sheet-inner { flex:1; min-height:0; position:relative }
@@ -77,11 +79,11 @@
     .question, .instructions li { line-height:var(--leading) }
     .format-tools { display:grid; gap:10px; margin:12px 0 }
     .page-number { border-top:1px solid #777; text-align:center; font-size:9pt; padding-top:2mm; margin-top:2mm }
-    @media(max-width:850px) { .layout { grid-template-columns:1fr } .app { padding:12px } }
+    @media(max-width:850px) { .layout { grid-template-columns:1fr; grid-template-rows:minmax(0, 35%) minmax(0, 1fr); gap:8px } .app { padding:12px } .panel { padding:12px } }
     @page { size:A4 portrait; margin:0 }
     @media print {
       html, body { margin:0 !important; padding:0 !important; background:white !important }
-      .app, .layout, .preview-scroll { display:block; padding:0; margin:0; width:auto; max-width:none; overflow:visible }
+      .app, .layout, .preview-pane, .preview-scroll { display:block; padding:0; margin:0; width:auto; max-width:none; height:auto; min-height:0; overflow:visible }
       .top, .panel, .preview-head { display:none !important }
       #pages { margin:0; width:210mm; zoom:1 !important }
       .sheet { margin:0; box-shadow:none; break-after:page; page-break-after:always; print-color-adjust:exact; -webkit-print-color-adjust:exact }
@@ -132,7 +134,6 @@
       <hr>
       <h2>4. Text formatting</h2>
       <div class="format-tools">
-        <div><label for="leading">Line spacing</label><input id="leading" type="number" min="1" max="2.5" step="0.05" value="1.38"></div>
         <button type="button" class="secondary" id="saveDraft">Save draft</button>
         <small>Select text inside a single preview heading, instruction or question to resize it.</small>
       </div>
@@ -142,8 +143,8 @@
       </div>
       <p class="status" id="status" role="status" aria-live="polite"></p>
     </section>
-    <section>
-      <div class="preview-head"><h2>Paper preview</h2><div class="zoom-tools"><label for="textSize">Font (pt)</label><input id="textSize" type="number" min="8" max="24" step="0.5" value="12" title="Select preview text to edit its size"><button type="button" class="secondary" id="applySize">Apply</button><button type="button" class="secondary" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button type="button" class="secondary" id="zoomIn" aria-label="Zoom in">+</button><button type="button" class="secondary" id="zoomReset">Reset</button></div></div>
+    <section class="preview-pane">
+      <div class="preview-head"><h2>Paper preview</h2><div class="zoom-tools"><label for="textSize">Font (pt)</label><input id="textSize" type="number" min="8" max="24" step="0.5" value="12" title="Select preview text to edit its size"><button type="button" class="secondary" id="applySize">Apply</button><label for="leading">Line spacing</label><input id="leading" type="number" min="1" max="2.5" step="0.05" value="1.38"><button type="button" class="secondary" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button type="button" class="secondary" id="zoomIn" aria-label="Zoom in">+</button><button type="button" class="secondary" id="zoomReset">Reset</button></div></div>
       <div class="preview-scroll"><div id="pages"></div></div>
     </section>
   </div>
