@@ -29,6 +29,8 @@
     .status { font-size:.85rem; margin:12px 0 0; line-height:1.5 }
     .preview-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px }
     .preview-head h2 { margin:0 }
+    .preview-head { position:sticky; top:0; z-index:10; background:#eef2f5; padding:10px 0; flex-wrap:wrap }
+    .zoom-tools input { width:68px; padding:5px }
     .zoom-tools { display:flex; align-items:center; gap:6px }
     .zoom-tools button { padding:5px 10px }
     .preview-scroll { overflow:auto; padding:2px 2px 16px }
@@ -130,8 +132,6 @@
       <hr>
       <h2>4. Text formatting</h2>
       <div class="format-tools">
-        <div><label for="textSize">Selected preview text size (pt)</label><input id="textSize" type="number" min="8" max="24" value="12"></div>
-        <button type="button" class="secondary" id="applySize">Apply size to selected preview text</button>
         <div><label for="leading">Line spacing</label><input id="leading" type="number" min="1" max="2.5" step="0.05" value="1.38"></div>
         <button type="button" class="secondary" id="saveDraft">Save draft</button>
         <small>Select text inside a single preview heading, instruction or question to resize it.</small>
@@ -143,7 +143,7 @@
       <p class="status" id="status" role="status" aria-live="polite"></p>
     </section>
     <section>
-      <div class="preview-head"><h2>Paper preview</h2><div class="zoom-tools"><button type="button" class="secondary" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button type="button" class="secondary" id="zoomIn" aria-label="Zoom in">+</button><button type="button" class="secondary" id="zoomReset">Reset</button></div></div>
+      <div class="preview-head"><h2>Paper preview</h2><div class="zoom-tools"><label for="textSize">Font (pt)</label><input id="textSize" type="number" min="8" max="24" step="0.5" value="12" title="Select preview text to edit its size"><button type="button" class="secondary" id="applySize">Apply</button><button type="button" class="secondary" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button type="button" class="secondary" id="zoomIn" aria-label="Zoom in">+</button><button type="button" class="secondary" id="zoomReset">Reset</button></div></div>
       <div class="preview-scroll"><div id="pages"></div></div>
     </section>
   </div>
@@ -255,7 +255,30 @@
       }
       if(end > start) parts.push({index,el,text:el.textContent,start,end});
     });
-    if(parts.length) liveFormats = parts;
+    if(parts.length) {
+      liveFormats = parts;
+      const sizes = new Set();
+      for(const part of parts) {
+        const selected = textRange(part.el,part.start,part.end);
+        if(!selected) continue;
+        const walker = document.createTreeWalker(part.el,NodeFilter.SHOW_TEXT);
+        let node;
+        while((node = walker.nextNode())) {
+          if(!node.textContent.trim() || !selected.intersectsNode(node)) continue;
+          const pt = parseFloat(getComputedStyle(node.parentElement).fontSize) * 0.75;
+          if(Number.isFinite(pt)) sizes.add(Math.round(pt * 10) / 10);
+        }
+      }
+      if(sizes.size === 1) {
+        $('textSize').value = [...sizes][0];
+        $('textSize').placeholder = '';
+        $('textSize').title = 'Current selection size in points';
+      } else if(sizes.size > 1) {
+        $('textSize').value = '';
+        $('textSize').placeholder = 'Mixed';
+        $('textSize').title = 'Selection contains multiple sizes. Enter a size to unify them.';
+      }
+    }
   });
   function textRange(el, start, end) {
     const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
