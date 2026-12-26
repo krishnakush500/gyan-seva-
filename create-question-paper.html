@@ -61,9 +61,8 @@
     .set strong { display:block; background:#111; color:white; font-size:22pt; margin-top:1mm; padding:0 2mm }
     .rule { border-top:3px double #222; margin:2mm 0 }
     .instruction-title { text-align:center; font-size:13pt; font-weight:bold; margin:2mm 0 }
-    .instructions { margin:0; padding-left:7mm; font-size:9pt; line-height:1.32 }
-    .instructions li { padding-left:1mm; margin:0 0 1.5mm; white-space:pre-line; overflow-wrap:anywhere }
-    .watermark { position:absolute; top:46%; left:50%; transform:translate(-50%,-50%); width:75mm; height:75mm; opacity:.12; pointer-events:none; z-index:0 }
+    .instructions { margin:0; padding:0; font-size:9pt; line-height:1.32; white-space:pre-wrap; overflow-wrap:anywhere }
+    .watermark { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:75mm; height:75mm; opacity:.12; pointer-events:none; z-index:0 }
     .watermark img { width:100%; height:100%; object-fit:contain }
     .sheet-inner > .running, .question-body { position:relative; z-index:1 }
     .cover-content { position:relative; z-index:1 }
@@ -107,7 +106,7 @@
         <div><label for="marks">Full marks</label><input id="marks" value="100"></div>
         <div><label for="time">Duration</label><input id="time" value="3 Hours 15 Minutes"></div>
         <div class="full"><label for="timeHindi">Duration in Hindi</label><input id="timeHindi" value="3 घंटे 15 मिनट"></div>
-        <div class="full"><label for="serial">Booklet serial number</label><input id="serial" value="1109502530" inputmode="numeric"></div>
+        <div class="full"><label for="serial">Booklet serial number</label><input id="serial" inputmode="numeric" placeholder="Enter serial number"></div>
       </div>
       <hr>
       <h2>2. Instructions</h2>
@@ -194,7 +193,8 @@
     const help = element('div','helpline');
     help.append(element('b','','Helpline No.'), document.createTextNode(value('phone') || '—'));
     mast.append(logoBox, brand, help);
-    content.append(mast, element('div','serial','प्रश्न पुस्तिका क्रमांक / Question Booklet Serial No. : ' + value('serial')));
+    content.append(mast);
+    if($('serial').value) content.append(element('div','serial','प्रश्न पुस्तिका क्रमांक / Question Booklet Serial No. : ' + $('serial').value));
     content.append(element('div','exam-title', [value('exam'),value('year')].filter(Boolean).join(' - ')));
     content.append(element('div','hindi-title', [value('hindi'),value('year')].filter(Boolean).join(' - ')));
     const meta = element('div','meta');
@@ -214,8 +214,7 @@
     right.append(set, element('div','','कुल मुद्रित पृष्ठ : 8'), element('div','','Total Printed Pages : 8'), element('div','','(पूर्णांक : ' + value('marks') + ')'), element('div','','[Full Marks : ' + value('marks') + ']'));
     meta.append(left, center, right);
     content.append(meta, element('div','rule'), element('div','instruction-title','परीक्षार्थियों के लिए निर्देश / Instructions for the candidates:'));
-    const list = element('ol','instructions');
-    value('instructions').split(/\r?\n/).filter(s => s.trim()).forEach(s => list.append(element('li','',s.trim().replace(/ \/ /g,'\n'))));
+    const list = element('div','instructions',$('instructions').value);
     content.append(list);
     const brandText = mast.querySelector('.brand');
     for(let pt = 18; pt > 10 && brandText.scrollWidth > brandText.clientWidth; pt--) brandText.style.fontSize = pt + 'pt';
