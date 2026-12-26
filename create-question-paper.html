@@ -7,6 +7,10 @@
   <style>
     * { box-sizing:border-box }
     body { margin:0; font-family:system-ui, sans-serif; color:#17283a; background:#eef2f5 }
+    @media screen {
+      html, body { height:100%; overflow:hidden }
+      .preview-scroll, .panel { overscroll-behavior:contain }
+    }
     .app { max-width:1500px; margin:auto; padding:24px; height:100dvh; display:flex; flex-direction:column; overflow:hidden }
     .top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:20px }
     h1 { font-size:1.65rem; margin:0 0 4px }
@@ -196,7 +200,13 @@
   ids.forEach(id => $(id).addEventListener('input', dirty));
   $('randomSerial').addEventListener('click', generateSerial);
   $('saveDraft').addEventListener('click', () => saveDraft(true));
-  $('leading').addEventListener('input', () => { applyLeading(); dirty(); });
+  $('leading').addEventListener('input', () => {
+    applyLeading();
+    ready = previewValid && checkFormattedFit();
+    $('print').disabled = !ready;
+    $('status').textContent = ready ? 'Line spacing updated.' : 'Generate preview or reduce spacing if content exceeds the page.';
+    scheduleSave();
+  });
   $('textSize').addEventListener('input', scheduleSave);
   function applyLeading() {
     const leading = Math.max(1, Math.min(2.5, Number($('leading').value) || 1.38));
