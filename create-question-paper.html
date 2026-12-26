@@ -96,6 +96,9 @@
     .fraction .numerator { border-bottom:1px solid currentColor; padding:0 .16em .08em }
     .fraction .denominator { padding:.08em .16em 0 }
     .fraction .fraction-slash { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    .math-power { font-size:.72em; vertical-align:super; line-height:0 }
+    .math-power .fraction { font-size:.9em; line-height:1.05; vertical-align:middle }
+    .math-source { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
     #pages { --leading:1.38 }
     .question, .instructions li { line-height:var(--leading) }
     .format-tools { display:grid; gap:10px; margin:12px 0 }
@@ -456,7 +459,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
     if(current.some(s => s.trim())) blocks.push(current.join('\n').trim());
     return blocks;
   }
-  function mathText(text) {
+  function fractionText(text) {
     const q = document.createDocumentFragment();
     const fraction = /((?:√?[\p{L}\d]+(?:[²³⁰¹⁴⁵⁶⁷⁸⁹]+)?|\([^()\n]+\)))\/((?:√?[\p{L}\d]+(?:[²³⁰¹⁴⁵⁶⁷⁸⁹]+)?|\([^()\n]+\)))/gu;
     let last = 0;
@@ -469,6 +472,24 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
     }
     q.append(document.createTextNode(text.slice(last)));
     return q;
+  }
+  function mathText(text) {
+    const fragment = document.createDocumentFragment();
+    const power = /(\([^()\n]+\)|[\p{L}\d]+)\^(\([^()\n]+\)|[+-]?[\p{L}\d]+)/gu;
+    let last = 0;
+    for(const match of text.matchAll(power)) {
+      fragment.append(fractionText(text.slice(last,match.index)), document.createTextNode(match[1]));
+      const sup = element('sup','math-power');
+      sup.append(element('span','math-source','^'));
+      const exponent = match[2];
+      if(exponent.startsWith('(') && exponent.endsWith(')')) {
+        sup.append(element('span','math-source','('), fractionText(exponent.slice(1,-1)), element('span','math-source',')'));
+      } else sup.append(fractionText(exponent));
+      fragment.append(sup);
+      last = match.index + match[0].length;
+    }
+    fragment.append(fractionText(text.slice(last)));
+    return fragment;
   }
   function questionText(text) {
     const q = element('div','question');
