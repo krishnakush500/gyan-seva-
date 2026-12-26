@@ -32,6 +32,8 @@
     .coaching-details { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:16px; font-size:0.85rem; color:#475569; }
     .coaching-details i { width:20px; color:#2563eb; }
     .action-buttons { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+    .btn-paper { background:#0f766e; color:white; padding:8px 18px; border-radius:40px; text-decoration:none; font-size:0.75rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; }
+    .btn-paper:hover { background:#115e59; }
     
     /* 🔥 NEW BUTTONS */
     .btn-dashboard { background:#8b5cf6; color:white; padding:8px 18px; border-radius:40px; text-decoration:none; font-size:0.75rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; }
@@ -361,6 +363,9 @@
               ${c.directorEmail ? `<div><i class="fas fa-envelope"></i> ${c.directorEmail}</div>` : ''}
             </div>
             <div class="action-buttons">
+              <a href="create-question-paper.html?${new URLSearchParams({name:c.coachingName || c.name || '', location:c.location || '', phone:c.phone || '', logo:(c.logoUrl || '').length < 1500 ? (c.logoUrl || '') : ''}).toString().replace(/&/g,'&amp;')}" class="btn-paper">
+                <i class="fas fa-file-alt"></i> Create Question Paper
+              </a>
               <!-- 🔥 NEW: Dashboard Button -->
               <a href="dashboard.html?id=${id}" class="btn-dashboard" target="_blank">
                 <i class="fas fa-globe"></i> Dashboard
