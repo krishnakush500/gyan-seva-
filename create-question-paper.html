@@ -69,6 +69,9 @@
     .cover-content { position:relative; z-index:1 }
     .running { font-size:10pt; font-weight:bold; text-align:center; border-bottom:1px solid #444; padding-bottom:2mm; margin-bottom:4mm }
     .question { white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 3mm; line-height:1.38; break-inside:avoid }
+    #pages { --leading:1.38 }
+    .question, .instructions li { line-height:var(--leading) }
+    .format-tools { display:grid; gap:10px; margin:12px 0 }
     .page-number { border-top:1px solid #777; text-align:center; font-size:9pt; padding-top:2mm; margin-top:2mm }
     @media(max-width:850px) { .layout { grid-template-columns:1fr } .app { padding:12px } }
     @page { size:A4 portrait; margin:0 }
@@ -107,7 +110,7 @@
         <div><label for="marks">Full marks</label><input id="marks" value="100"></div>
         <div><label for="time">Duration</label><input id="time" value="3 Hours 15 Minutes"></div>
         <div class="full"><label for="timeHindi">Duration in Hindi</label><input id="timeHindi" value="3 घंटे 15 मिनट"></div>
-        <div class="full"><label for="serial">Booklet serial number</label><input id="serial" inputmode="numeric" placeholder="Enter serial number"></div>
+        <div class="full"><label for="serial">Booklet serial number</label><input id="serial" inputmode="numeric"><button type="button" class="secondary" id="randomSerial">New serial</button></div>
       </div>
       <hr>
       <h2>2. Instructions</h2>
@@ -122,6 +125,15 @@
       <label for="questions">Questions and options</label>
       <textarea id="questions" rows="14" placeholder="1. प्रश्न यहाँ लिखें&#10;(A) विकल्प 1  (B) विकल्प 2&#10;&#10;2. अगला प्रश्न यहाँ लिखें"></textarea>
       <small>Start each question with 1., 2., 3. or Q1. Options can go on the following lines. Unnumbered questions can be separated by blank lines.</small>
+      <hr>
+      <h2>4. Text formatting</h2>
+      <div class="format-tools">
+        <div><label for="textSize">Selected preview text size (pt)</label><input id="textSize" type="number" min="8" max="24" value="12"></div>
+        <button type="button" class="secondary" id="applySize">Apply size to selected preview text</button>
+        <div><label for="leading">Line spacing</label><input id="leading" type="number" min="1" max="2.5" step="0.05" value="1.38"></div>
+        <button type="button" class="secondary" id="saveDraft">Save draft</button>
+        <small>Select text inside a single preview heading, instruction or question to resize it.</small>
+      </div>
       <div class="actions">
         <button class="primary" id="generate" type="button">Generate preview</button>
         <button class="secondary" id="print" type="button" disabled>Save / Download PDF</button>
@@ -140,8 +152,28 @@
   let logo = '', ready = false;
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
+    if($('code').value.length === 3) generateSerial();
   });
   const params = new URLSearchParams(location.search);
+  const draftKey = 'gyan-seva-paper-v1:' + (params.get('name') || 'default');
+  let formats = [], saveTimer;
+  function generateSerial() {
+    const code = value('code');
+    if(!/^\d{3}$/.test(code)) { $('status').textContent = 'Enter a 3-digit subject code first.'; return; }
+    $('serial').value = code + String(Math.floor(Math.random() * 10000000)).padStart(7,'0');
+    dirty();
+  }
+  function saveDraft(show = false) {
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({
+        fields:Object.fromEntries([...ids,'textSize','leading'].map(id => [id,$(id).value])), logo, formats
+      }));
+      if(show) $('status').textContent = 'Draft saved in this browser.';
+    } catch(error) {
+      $('status').textContent = 'Draft could not be saved. Browser storage may be full.';
+    }
+  }
+  function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveDraft(), 400); }
   ['name','location','phone'].forEach(id => { if(params.get(id)) $(id).value = params.get(id); });
   if(params.get('logo') && /^(https?:|data:image\/)/i.test(params.get('logo'))) logo = params.get('logo');
   function element(tag, cls, value) {
@@ -155,8 +187,64 @@
     ready = false;
     $('print').disabled = true;
     $('status').textContent = 'Details changed. Generate preview to update the paper.';
+    scheduleSave();
   }
   ids.forEach(id => $(id).addEventListener('input', dirty));
+  $('randomSerial').addEventListener('click', generateSerial);
+  $('saveDraft').addEventListener('click', () => saveDraft(true));
+  $('leading').addEventListener('input', () => { applyLeading(); dirty(); });
+  $('textSize').addEventListener('input', scheduleSave);
+  function applyLeading() {
+    const leading = Math.max(1, Math.min(2.5, Number($('leading').value) || 1.38));
+    $('pages').style.setProperty('--leading', leading);
+    $('pages').querySelectorAll('.sheet').forEach(s => s.style.setProperty('--leading', leading));
+  }
+  const formatSelector = '.brand, .address, .serial, .code-label, .code, .subject-name, .exam-title, .hindi-title, .instructions li, .question';
+  function applyFormats() {
+    const nodes = Array.from($('pages').querySelectorAll(formatSelector));
+    for(const f of formats) {
+      const el = nodes[f.index];
+      if(!el || el.textContent !== f.text) continue;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      let node, pos = 0, started = false;
+      while((node = walker.nextNode())) {
+        const end = pos + node.length;
+        if(!started && f.start < end) { range.setStart(node, f.start - pos); started = true; }
+        if(started && f.end <= end) {
+          range.setEnd(node, f.end - pos);
+          const span = element('span');
+          span.style.fontSize = f.size + 'pt';
+          span.append(range.extractContents());
+          range.insertNode(span);
+          break;
+        }
+        pos = end;
+      }
+    }
+  }
+  function checkFormattedFit() {
+    return Array.from($('pages').querySelectorAll('.sheet-inner')).every(inner =>
+      Array.from(inner.children).filter(el => !el.classList.contains('watermark')).every(el => fits(inner,el)));
+  }
+  $('applySize').addEventListener('mousedown', e => e.preventDefault());
+  $('applySize').addEventListener('click', () => {
+    const selection = window.getSelection(), size = Number($('textSize').value);
+    if(!selection || !selection.rangeCount || selection.isCollapsed || size < 8 || size > 24) {
+      $('status').textContent = 'Select preview text and enter a size from 8 to 24 pt.'; return;
+    }
+    const range = selection.getRangeAt(0);
+    const start = range.startContainer.parentElement, end = range.endContainer.parentElement;
+    const el = start?.closest(formatSelector);
+    if(!el || !el.contains(end)) { $('status').textContent = 'Select text within one heading, instruction or question.'; return; }
+    const prefix = document.createRange();
+    prefix.selectNodeContents(el); prefix.setEnd(range.startContainer,range.startOffset);
+    const offset = prefix.toString().length;
+    const index = Array.from($('pages').querySelectorAll(formatSelector)).indexOf(el);
+    formats.push({index,text:el.textContent,start:offset,end:offset + range.toString().length,size});
+    selection.removeAllRanges();
+    render(); scheduleSave();
+  });
   $('logoFile').addEventListener('change', () => {
     const file = $('logoFile').files[0];
     if(!file) return;
@@ -327,6 +415,12 @@
       return;
     }
     balancePages(chosen);
+    applyLeading();
+    applyFormats();
+    if(!checkFormattedFit()) {
+      $('status').textContent = 'Formatting exceeds the page boundary. Reduce text size or line spacing and generate again.';
+      return;
+    }
     ready = true; $('print').disabled = false;
     $('status').textContent = 'Ready · 8 A4 pages · ' + blocks.length + ' question blocks · ' + chosen + ' pt. Unused pages remain blank.';
   }
@@ -336,8 +430,26 @@
     document.title = (value('subject') || 'Question Paper') + ' - ' + value('name');
     window.print();
   });
-  cover();
-  $('status').textContent = 'Fill in details and paste questions, then generate the preview.';
+  window.addEventListener('pagehide', () => { clearTimeout(saveTimer); saveDraft(); });
+  let restored = false;
+  try {
+    const draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
+    if(draft && draft.fields) {
+      [...ids,'textSize','leading'].forEach(id => {
+        if(typeof draft.fields[id] === 'string') $(id).value = draft.fields[id];
+      });
+      logo = typeof draft.logo === 'string' ? draft.logo : logo;
+      formats = Array.isArray(draft.formats) ? draft.formats : [];
+      restored = true;
+    }
+  } catch(error) { /* Continue with the initial form if storage is unavailable. */ }
+  if(!$('serial').value && /^\d{3}$/.test(value('code'))) {
+    $('serial').value = value('code') + String(Math.floor(Math.random() * 10000000)).padStart(7,'0');
+  }
+  applyLeading();
+  if(restored && value('questions')) render();
+  else cover();
+  $('status').textContent = restored ? 'Saved draft restored from this browser.' : 'Fill in details and paste questions, then generate the preview.';
 </script>
 </body>
 </html>
