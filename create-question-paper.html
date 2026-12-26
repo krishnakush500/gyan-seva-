@@ -79,6 +79,14 @@
     .cover-content { position:relative; z-index:1 }
     .running { font-size:10pt; font-weight:bold; text-align:center; border-bottom:1px solid #444; padding-bottom:2mm; margin-bottom:4mm }
     .question { white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 3mm; line-height:1.38; break-inside:avoid }
+    .section-inner { display:flex; flex-direction:column }
+    .section-heading { text-align:center; font-size:12pt; font-weight:bold; line-height:1.25; white-space:pre-line; position:relative; z-index:1 }
+    .section-intro { font-size:9pt; line-height:var(--leading); white-space:pre-line; margin:2mm 0; overflow-wrap:anywhere; position:relative; z-index:1 }
+    .section-marks { text-align:right; font-size:9pt; font-weight:bold }
+    .section-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); flex:1; min-height:0; position:relative; z-index:1; border-top:1px solid #555; padding-top:1.5mm }
+    .section-column { min-width:0; min-height:0; padding-right:3mm }
+    .section-column + .section-column { border-left:1px solid #333; padding-left:3mm; padding-right:0 }
+    .section-column .question { margin:0 0 2mm; padding-left:5mm; text-indent:-5mm; line-height:var(--leading) }
     #pages { --leading:1.38 }
     .question, .instructions li { line-height:var(--leading) }
     .format-tools { display:grid; gap:10px; margin:12px 0 }
@@ -132,6 +140,10 @@
 इलेक्ट्रॉनिक उपकरणों का उपयोग वर्जित है। / Electronic devices are prohibited.</textarea>
       <hr>
       <h2>3. Paste questions</h2>
+      <label for="sectionIntro">Section A instructions</label>
+      <textarea id="sectionIntro" rows="4">प्रश्न संख्या 1 से 100 तक के प्रश्नों के साथ चार विकल्प दिए गए हैं, जिनमें से एक सही है। किन्हीं 50 प्रश्नों के उत्तर दें।
+Question Nos. 1 to 100 have four options, out of which only one is correct. Answer any 50 questions. Mark your selected option on the OMR sheet.</textarea>
+      <div><label for="sectionMarks">Section marks line</label><input id="sectionMarks" value="50 × 1 = 50"></div>
       <label for="questions">Questions and options</label>
       <textarea id="questions" rows="14" placeholder="1. प्रश्न यहाँ लिखें&#10;(A) विकल्प 1  (B) विकल्प 2&#10;&#10;2. अगला प्रश्न यहाँ लिखें"></textarea>
       <small>Start each question with 1., 2., 3. or Q1. Options can go on the following lines. Unnumbered questions can be separated by blank lines.</small>
@@ -155,7 +167,7 @@
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions'];
+  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions','sectionIntro','sectionMarks'];
   let logo = '', ready = false, previewValid = false;
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
@@ -213,7 +225,7 @@
     $('pages').style.setProperty('--leading', leading);
     $('pages').querySelectorAll('.sheet').forEach(s => s.style.setProperty('--leading', leading));
   }
-  const formatSelector = '.brand, .address, .serial, .code-label, .code, .subject-name, .exam-title, .hindi-title, .instructions li, .question';
+  const formatSelector = '.brand, .address, .serial, .code-label, .code, .subject-name, .exam-title, .hindi-title, .instructions li, .section-heading, .section-intro, .question';
   function applyFormats() {
     const nodes = Array.from($('pages').querySelectorAll(formatSelector));
     for(const f of formats) {
@@ -241,7 +253,9 @@
   }
   function checkFormattedFit() {
     return Array.from($('pages').querySelectorAll('.sheet-inner')).every(inner =>
-      Array.from(inner.children).filter(el => !el.classList.contains('watermark')).every(el => fits(inner,el)));
+      Array.from(inner.children).filter(el => !el.classList.contains('watermark')).every(el => fits(inner,el))) &&
+      Array.from($('pages').querySelectorAll('.section-column')).every(col =>
+        Array.from(col.children).every(q => fits(col,q)));
   }
   let liveFormats = [];
   document.addEventListener('selectionchange', () => {
@@ -431,11 +445,19 @@
   }
   function questionPage(n, size) {
     const inner = makeSheet(n);
-    inner.append(element('div','running',value('name') + ' · ' + value('subject')));
-    const body = element('div','question-body');
-    body.style.fontSize = size + 'pt';
-    inner.append(body);
-    return {inner, body};
+    inner.classList.add('section-inner');
+    if(n === 2) {
+      inner.append(element('div','section-heading','खण्ड – अ / SECTION – A\nवस्तुनिष्ठ प्रश्न / Objective'));
+      const intro = element('div','section-intro',value('sectionIntro'));
+      if(value('sectionMarks')) intro.append(element('div','section-marks',value('sectionMarks')));
+      inner.append(intro);
+    }
+    const columns = element('div','section-columns');
+    columns.style.fontSize = size + 'pt';
+    const left = element('div','section-column'), right = element('div','section-column');
+    columns.append(left,right);
+    inner.append(columns);
+    return {inner, columns:[left,right]};
   }
   function fits(inner, last) {
     return last.getBoundingClientRect().bottom <= inner.getBoundingClientRect().bottom + 0.5;
@@ -486,18 +508,22 @@
       return;
     }
     let success = false, chosen = 12;
-    for(const size of [12,11,10,9]) {
+    for(const size of [10,9,8]) {
       while($('pages').children.length > 1) $('pages').lastElementChild.remove();
-      let n = 2, page = questionPage(n,size), failed = false;
+      let n = 2, page = questionPage(n,size), column = 0, failed = false;
       for(const block of blocks) {
         const q = element('div','question',block);
-        page.body.append(q);
-        if(!fits(page.inner,q)) {
+        page.columns[column].append(q);
+        if(!fits(page.columns[column],q)) {
           q.remove();
-          if(!page.body.children.length || n >= 8) { failed = true; break; }
-          page = questionPage(++n,size);
-          page.body.append(q);
-          if(!fits(page.inner,q)) { failed = true; break; }
+          if(!page.columns[column].children.length) { failed = true; break; }
+          if(column === 0) column = 1;
+          else {
+            if(n >= 8) { failed = true; break; }
+            page = questionPage(++n,size); column = 0;
+          }
+          page.columns[column].append(q);
+          if(!fits(page.columns[column],q)) { failed = true; break; }
         }
       }
       if(!failed) {
@@ -507,10 +533,9 @@
     }
     if(!success) {
       $('pages').replaceChildren(); cover();
-      $('status').textContent = 'Questions do not fit in seven question pages even at 9 pt. Shorten the questions or remove some and generate again.';
+      $('status').textContent = 'Questions do not fit in seven two-column pages at 8 pt. Shorten or remove some questions.';
       return;
     }
-    balancePages(chosen);
     applyLeading();
     applyFormats();
     if(!checkFormattedFit()) {
