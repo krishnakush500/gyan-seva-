@@ -140,6 +140,9 @@
 इलेक्ट्रॉनिक उपकरणों का उपयोग वर्जित है। / Electronic devices are prohibited.</textarea>
       <hr>
       <h2>3. Paste questions</h2>
+      <label for="sectionName">Section name (one line per heading)</label>
+      <textarea id="sectionName" rows="2">खण्ड – अ / SECTION – A
+वस्तुनिष्ठ प्रश्न / Objective</textarea>
       <label for="sectionIntro">Section A instructions</label>
       <textarea id="sectionIntro" rows="4">प्रश्न संख्या 1 से 100 तक के प्रश्नों के साथ चार विकल्प दिए गए हैं, जिनमें से एक सही है। किन्हीं 50 प्रश्नों के उत्तर दें।
 Question Nos. 1 to 100 have four options, out of which only one is correct. Answer any 50 questions. Mark your selected option on the OMR sheet.</textarea>
@@ -167,7 +170,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions','sectionIntro','sectionMarks'];
+  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks'];
   let logo = '', ready = false, previewValid = false;
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
@@ -447,7 +450,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
     const inner = makeSheet(n);
     inner.classList.add('section-inner');
     if(n === 2) {
-      inner.append(element('div','section-heading','खण्ड – अ / SECTION – A\nवस्तुनिष्ठ प्रश्न / Objective'));
+      if(value('sectionName')) inner.append(element('div','section-heading',value('sectionName')));
       const intro = element('div','section-intro',value('sectionIntro'));
       if(value('sectionMarks')) intro.append(element('div','section-marks',value('sectionMarks')));
       inner.append(intro);
