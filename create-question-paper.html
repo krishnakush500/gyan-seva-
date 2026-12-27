@@ -1174,6 +1174,33 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     });
   });
   let exportingPdf = false;
+  // html2canvas does not lay out CSS grids like the browser. Capture the
+  // browser's measured grid positions before rasterizing each sheet.
+  function freezeExportGrids(root) {
+    const grids = Array.from(root.querySelectorAll('.mast, .meta, .section-columns, .option-grid'));
+    const layouts = grids.map(grid => {
+      const box = grid.getBoundingClientRect();
+      return {
+        grid, width:box.width, height:box.height,
+        children:Array.from(grid.children).map(child => {
+          const r = child.getBoundingClientRect();
+          return {child, left:r.left - box.left - grid.clientLeft,
+            top:r.top - box.top - grid.clientTop, width:r.width, height:r.height};
+        })
+      };
+    });
+    for(const {grid,width,height,children} of layouts) {
+      grid.style.display = 'block';
+      grid.style.position = 'relative';
+      grid.style.width = width + 'px';
+      grid.style.height = height + 'px';
+      grid.style.flex = 'none';
+      for(const {child,left,top,width,height} of children) {
+        Object.assign(child.style,{position:'absolute',left:left + 'px',top:top + 'px',
+          width:width + 'px',height:height + 'px',margin:'0',flex:'none'});
+      }
+    }
+  }
   async function downloadPdf() {
     if(exportingPdf) return;
     if(!ready) safeRender();
@@ -1181,7 +1208,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       $('status').textContent += ' PDF cannot be downloaded until all text fits within 8 pages.';
       return;
     }
-    const host = element('div','pdf-export-host pdf-export');
+    const host = element('div','pdf-export-host');
     const exportPages = element('div');
     exportPages.id = 'pdf-render-pages';
     exportPages.className = $('pages').className;
@@ -1196,6 +1223,17 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     try {
       if(typeof html2canvas !== 'function' || !window.jspdf?.jsPDF) throw new Error('PDF libraries unavailable');
       if(document.fonts?.ready) await document.fonts.ready;
+      freezeExportGrids(exportPages);
+      for(const sheet of exportPages.querySelectorAll('.sheet')) {
+        const limit = sheet.querySelector('.page-number').getBoundingClientRect().top - 1;
+        for(const question of sheet.querySelectorAll('.question')) {
+          const range = document.createRange();
+          range.selectNodeContents(question);
+          if(Array.from(range.getClientRects()).some(rect => rect.bottom > limit)) {
+            throw new Error('Question crosses the footer in PDF layout');
+          }
+        }
+      }
       const pdf = new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
       const sheets = Array.from(exportPages.querySelectorAll('.sheet'));
       if(!sheets.length) throw new Error('No preview pages');
