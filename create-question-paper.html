@@ -42,7 +42,7 @@
     .preview-scroll { overflow:auto; padding:2px 2px 16px; flex:1; min-height:0; overscroll-behavior:contain }
     #pages { width:210mm; margin:0 auto; color:#111; font-family:"Times New Roman", "Nirmala UI", serif }
     .sheet { width:210mm; height:297mm; background:white; padding:12mm; position:relative; margin:0 0 14px; box-shadow:0 2px 12px #20304025; overflow:hidden; display:flex; flex-direction:column }
-    .sheet-inner { flex:1; min-height:0; position:relative }
+    .sheet-inner { flex:1; min-height:0; position:relative; margin-bottom:2mm }
     .mast { display:grid; grid-template-columns:24mm minmax(0,1fr) 44mm; align-items:center; background:#56585a; color:white; min-height:23mm; border:1px solid #555; text-align:center; font-family:Arial, "Nirmala UI", sans-serif }
     .mast > .logo { width:100%; height:100%; min-height:23mm; border:1px solid #555; border-radius:0; background:white }
     .logo img { width:21mm; height:21mm; border-radius:50% }
@@ -89,10 +89,10 @@
     .section-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); flex:1; min-height:0; position:relative; z-index:1; padding-top:1.5mm }
     .section-column { min-width:0; min-height:0; padding-right:3mm }
     .section-column + .section-column { border-left:1px solid #333; padding-left:3mm; padding-right:0 }
-    .section-column .question { margin:0 0 2mm; padding-left:5mm; text-indent:-5mm; line-height:var(--leading) }
+    .section-column .question { margin:0 0 var(--column-gap,2mm); padding-left:5mm; text-indent:-5mm; line-height:var(--leading) }
     .section-b { position:relative; z-index:1; font-size:11pt; margin-top:3mm }
     .section-b.start { border-top:1px solid #333; padding-top:2mm }
-    .section-b .question { padding-left:5mm; text-indent:-5mm; line-height:var(--leading); margin-bottom:3mm }
+    .section-b .question { padding-left:5mm; text-indent:-5mm; line-height:var(--leading); margin-bottom:var(--section-gap,3mm) }
     .section-b .question[data-marks] { position:relative; padding-right:9mm }
     .section-b .question[data-marks]::after { content:attr(data-marks); position:absolute; right:0; top:0; text-indent:0 }
     .heading-with-marks { position:relative }
@@ -112,6 +112,10 @@
     #pages { --leading:1.38 }
     .question, .instructions li { line-height:var(--leading) }
     .format-tools { display:grid; gap:10px; margin:12px 0 }
+    .section-size-tools { display:flex; align-items:center; gap:8px; margin:8px 0 14px; flex-wrap:wrap }
+    .section-size-tools label { margin:0 }
+    .section-size-tools input { width:74px; padding:6px }
+    .section-size-tools button { padding:7px 10px }
     .page-number { flex:0 0 auto; border-top:1px solid #777; text-align:center; font-size:9pt; padding-top:2mm; margin-top:2mm }
     @media(max-width:850px) { .layout { grid-template-columns:1fr; grid-template-rows:minmax(0, 35%) minmax(0, 1fr); gap:8px } .app { padding:12px } .panel { padding:12px } }
     @page { size:A4 portrait; margin:0 }
@@ -180,6 +184,7 @@ Question Nos. 1 to 100 have four options, out of which only one is correct. Answ
       <div><label for="sectionMarks">Section marks line</label><input id="sectionMarks" value="50 × 1 = 50"></div>
       <label for="questions">Questions and options</label>
       <textarea id="questions" rows="14" placeholder="1. प्रश्न यहाँ लिखें&#10;(A) विकल्प 1  (B) विकल्प 2&#10;&#10;2. अगला प्रश्न यहाँ लिखें"></textarea>
+      <div class="section-size-tools"><label for="sizeA">Section A font (pt)</label><input id="sizeA" type="number" min="6" max="24" step="0.5" value="10"><button type="button" class="secondary" data-section-size="sizeA">Apply A</button></div>
       <hr>
       <h2>Section B · Short answers</h2>
       <label for="sectionBName">Section B heading</label>
@@ -191,6 +196,7 @@ Question Nos. 1 to 30 are Short Answer Type Questions. Answer any 15 questions. 
       <label for="sectionBMarks">Marks line</label><input id="sectionBMarks" value="15 × 2 = 30">
       <label for="questionsB">Section B questions</label>
       <textarea id="questionsB" rows="10" placeholder="1. प्रश्न यहाँ लिखें&#10;English question here"></textarea>
+      <div class="section-size-tools"><label for="sizeB">Section B font (pt)</label><input id="sizeB" type="number" min="6" max="24" step="0.5" value="11"><button type="button" class="secondary" data-section-size="sizeB">Apply B</button></div>
       <hr>
       <h2>Long Answer Questions</h2>
       <label for="longName">Heading</label><textarea id="longName" rows="2">दीर्घ उत्तरीय प्रश्न / Long Answer Type Questions</textarea>
@@ -199,6 +205,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       <label for="longTotal">Total marks line</label><input id="longTotal" value="4 × 5 = 20">
       <label for="longMarks">Marks per question</label><input id="longMarks" value="5">
       <label for="questionsLong">Long-answer questions</label><textarea id="questionsLong" rows="10" placeholder="31. प्रश्न यहाँ लिखें&#10;English question here"></textarea>
+      <div class="section-size-tools"><label for="sizeLong">Long-answer font (pt)</label><input id="sizeLong" type="number" min="6" max="24" step="0.5" value="11"><button type="button" class="secondary" data-section-size="sizeLong">Apply long</button></div>
       <small>Start each question with 1., 2., 3. or Q1. Options can go on the following lines. Unnumbered questions can be separated by blank lines.</small>
       <hr>
       <h2>4. Text formatting</h2>
@@ -254,7 +261,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   biggerWatermark.setAttribute('aria-label','Increase watermark size');
   watermarkTools.append(watermarkLabel,smallerWatermark,watermarkSize,biggerWatermark);
   document.querySelector('.zoom-tools').append(watermarkTools);
-  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','questionSummary','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','questionsB','longName','longIntro','longTotal','longMarks','questionsLong','watermarkSize','colorMode'];
+  const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','questionSummary','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','questionsB','longName','longIntro','longTotal','longMarks','questionsLong','sizeA','sizeB','sizeLong','watermarkSize','colorMode'];
   let logo = '', ready = false, previewValid = false;
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
@@ -428,9 +435,13 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     $('status').textContent = ready ? 'Line spacing updated.' : 'Generate preview or reduce spacing if content exceeds the page.';
     scheduleSave();
   });
+  $('leading').addEventListener('change', () => {
+    if(previewValid) render();
+  });
   $('textSize').addEventListener('input', scheduleSave);
+  let layoutScale = 1;
   function applyLeading() {
-    const leading = Math.max(1, Math.min(2.5, Number($('leading').value) || 1.38));
+    const leading = Math.max(1, Math.min(2.5, (Number($('leading').value) || 1.38) * layoutScale));
     $('pages').style.setProperty('--leading', leading);
     $('pages').querySelectorAll('.sheet').forEach(s => s.style.setProperty('--leading', leading));
   }
@@ -540,6 +551,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   function resizeSelection() {
     const size = Number($('textSize').value);
     if(size < 8 || size > 24 || !liveFormats.length) return;
+    const previousFormats = formats.slice();
     for(const f of liveFormats) {
       if(!f.el.isConnected) continue;
       if(f.span?.isConnected) f.span.style.fontSize = size + 'pt';
@@ -560,6 +572,13 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     $('pages').querySelectorAll('.question').forEach(arrangeOptions);
     ready = previewValid && checkFormattedFit();
     $('print').disabled = !ready;
+    if(previewValid && !ready) {
+      formats = previousFormats;
+      render();
+      $('status').textContent = 'Selected text size would cross the footer. Previous layout restored.';
+      scheduleSave();
+      return;
+    }
     $('status').textContent = ready ? 'Text size updated.' : 'Text exceeds the page boundary. Reduce size or regenerate.';
     scheduleSave();
   }
@@ -582,7 +601,11 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     reader.onload = () => { logo = reader.result; dirty(); };
     reader.readAsDataURL(file);
   });
+  let enforcePageLimit = false;
+  let sectionFonts = {questions:10, questionsB:11, questionsLong:11};
+  class PageLimitError extends Error {}
   function makeSheet(n) {
+    if(enforcePageLimit && n > 8) throw new PageLimitError();
     const sheet = element('article','sheet');
     const inner = element('div','sheet-inner');
     if(logo) {
@@ -734,9 +757,12 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   }
   function fits(inner, last) {
     const sheetInner = inner.closest('.sheet-inner');
+    const footer = sheetInner?.parentElement.querySelector('.page-number');
+    const footerTop = footer ? footer.getBoundingClientRect().top - 3 : Infinity;
     const limit = Math.min(
       inner.getBoundingClientRect().bottom,
-      sheetInner ? sheetInner.getBoundingClientRect().bottom : Infinity
+      sheetInner ? sheetInner.getBoundingClientRect().bottom : Infinity,
+      footerTop
     );
     return last.getBoundingClientRect().bottom <= limit + 0.5;
   }
@@ -768,31 +794,25 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     });
   }
   function balancePages(size) {
-    const groups = Array.from($('pages').querySelectorAll('.sheet')).slice(1).map(sheet =>
-      Array.from(sheet.querySelectorAll('.question')).map(q => ({
-        text:q.textContent, height:q.getBoundingClientRect().height + parseFloat(getComputedStyle(q).marginBottom)
-      }))
-    ).filter(group => group.length);
-    const height = group => group.reduce((sum, q) => sum + q.height, 0);
-    while(groups.length < 7) {
-      let index = -1;
-      groups.forEach((g, i) => {
-        if(g.length > 1 && (index < 0 || height(g) > height(groups[index]))) index = i;
-      });
-      if(index < 0) break;
-      const group = groups[index], half = height(group) / 2;
-      let split = 1, sum = group[0].height, best = Math.abs(sum - half);
-      for(let i = 2; i < group.length; i++) {
-        sum += group[i - 1].height;
-        if(Math.abs(sum - half) < best) { split = i; best = Math.abs(sum - half); }
-      }
-      groups.splice(index, 1, group.slice(0, split), group.slice(split));
-    }
+    const questions = Array.from($('pages').querySelectorAll('.section-column .question'));
+    const heights = questions.map(q => q.getBoundingClientRect().height + parseFloat(getComputedStyle(q).marginBottom));
+    const total = heights.reduce((a,b) => a + b, 0);
     while($('pages').children.length > 1) $('pages').lastElementChild.remove();
-    for(let i = 0; i < 7; i++) {
-      const page = questionPage(i + 2, size);
-      (groups[i] || []).forEach(q => page.body.append(element('div','question',q.text)));
+    const columns = [];
+    for(let n = 2; n <= 8; n++) columns.push(...questionPage(n,size).columns);
+    let index = 0, used = 0;
+    for(let c = 0; c < columns.length && index < questions.length; c++) {
+      const target = total * (c + 1) / columns.length;
+      while(index < questions.length) {
+        const h = heights[index];
+        if(columns[c].children.length && Math.abs(used - target) <= Math.abs(used + h - target)) break;
+        const q = questions[index];
+        columns[c].append(q); arrangeOptions(q);
+        if(!fits(columns[c],q)) { q.remove(); break; }
+        used += h; index++;
+      }
     }
+    return index === questions.length;
   }
   function addSectionB() {
     const sections = [
@@ -819,7 +839,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     columns.style.gridTemplateRows = 'auto';
     const createB = (start, section) => {
       const body = element('div',start ? 'section-b start' : 'section-b');
-      body.style.fontSize = sectionFont + 'pt';
+      body.style.fontSize = sectionFonts[section.questions] + 'pt';
       if(start) {
         if(value(section.name)) {
           const heading = element('div',section.marks ? 'heading-with-marks' : '');
@@ -877,27 +897,9 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     while(pages.children.length < 8) makeSheet(pages.children.length + 1);
     return true;
   }
-  const sectionFont = 11;
-  function render() {
-    previewValid = false;
-    if(!/^\d{3}$/.test(value('code'))) {
-      $('status').textContent = 'Enter a 3-digit subject code.';
-      $('print').disabled = true; ready = false; return;
-    }
-    ready = false; $('print').disabled = true; $('pages').replaceChildren();
-    applyLeading();
-    const coverContent = cover();
-    if(!fits(coverContent.parentElement,coverContent)) {
-      $('status').textContent = 'Cover is too full. Shorten the instructions or details and generate again.';
-      return;
-    }
-    const raw = value('questions');
-    const blocks = raw ? parseQuestions(raw) : [];
-    if(!blocks.length) {
-      $('status').textContent = 'Paste at least one question to generate the PDF.';
-      return;
-    }
-    const chosen = 10;
+  function paginate(blocks, chosen) {
+    $('pages').replaceChildren();
+    cover();
     let n = 2, page = questionPage(n,chosen), column = 0;
     const advance = () => {
       if(column === 0) column = 1;
@@ -918,32 +920,73 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
           const ok = fits(col,test);
           test.remove(); return ok;
         });
-        if(!part) {
-          $('status').textContent = 'A question cannot fit in the available space. Reduce its formatting size.';
-          return;
-        }
+        if(!part) return false;
         const piece = questionText(part);
         col.append(piece); arrangeOptions(piece);
         remaining = rest;
         if(remaining) advance();
       }
     }
-    while(n < 8) questionPage(++n,chosen);
-    if(!addSectionB()) {
-      $('status').textContent = 'A section cannot fit on a page. Reduce its formatting size.';
-      return;
-    }
+    if(!value('questionsB') && !value('questionsLong') && !balancePages(chosen)) return false;
+    if(!addSectionB()) return false;
+    while($('pages').children.length < 8) makeSheet($('pages').children.length + 1);
     updatePageNumbers();
     applyLeading(); applyFormats();
     $('pages').querySelectorAll('.question').forEach(arrangeOptions);
-    if(!checkFormattedFit()) {
-      $('status').textContent = 'Formatting exceeds the page boundary. Adjust text size or spacing.';
+    return checkFormattedFit();
+  }
+  function render() {
+    previewValid = false; ready = false; $('print').disabled = true;
+    if(!/^\d{3}$/.test(value('code'))) {
+      $('status').textContent = 'Enter a 3-digit subject code.';
       return;
     }
-    previewValid = true; ready = true; $('print').disabled = false;
-    $('status').textContent = 'Ready · ' + $('pages').children.length + ' A4 pages · ' + chosen + ' pt.';
+    const blocks = parseQuestions(value('questions'));
+    if(!blocks.length) {
+      $('status').textContent = 'Paste at least one question to generate the PDF.';
+      return;
+    }
+    applyLeading();
+    enforcePageLimit = true;
+    try {
+      const requested = Object.fromEntries([['questions','sizeA',10],['questionsB','sizeB',11],['questionsLong','sizeLong',11]].map(([key,id,fallback]) =>
+        [key,Math.max(6,Math.min(24,Number($(id).value) || fallback))]));
+      for(const scale of [1,.95,.9,.85,.8,.75,.7,.65,.6]) {
+        sectionFonts = Object.fromEntries(Object.entries(requested).map(([key,pt]) => [key,Math.max(6,Math.round(pt * scale * 2) / 2)]));
+        const size = sectionFonts.questions;
+        layoutScale = Math.max(.78, scale);
+        $('pages').style.setProperty('--column-gap', (2 * layoutScale) + 'mm');
+        $('pages').style.setProperty('--section-gap', (3 * layoutScale) + 'mm');
+        applyLeading();
+        try {
+          if(!paginate(blocks,size)) continue;
+          previewValid = true; ready = true; $('print').disabled = false;
+          $('status').textContent = 'Ready · 8 A4 pages · A ' + size + ' pt · B ' + sectionFonts.questionsB + ' pt · Long ' + sectionFonts.questionsLong + ' pt.';
+          return;
+        } catch(error) {
+          if(!(error instanceof PageLimitError)) throw error;
+        }
+      }
+      $('pages').replaceChildren();
+      layoutScale = 1;
+      $('status').textContent = 'Content cannot fit safely in 8 pages at 6 pt. Shorten the text or reduce custom text sizes.';
+    } finally {
+      enforcePageLimit = false;
+    }
   }
   $('generate').addEventListener('click', render);
+  document.querySelectorAll('[data-section-size]').forEach(button => {
+    button.addEventListener('click', () => {
+      const input = $(button.dataset.sectionSize);
+      const size = Number(input.value);
+      if(!Number.isFinite(size) || size < 6 || size > 24) {
+        $('status').textContent = 'Enter a font size between 6 and 24 pt.';
+        return;
+      }
+      render();
+      scheduleSave();
+    });
+  });
   $('print').addEventListener('click', () => {
     if(!ready) return;
     document.title = (value('subject') || 'Question Paper') + ' - ' + value('name');
