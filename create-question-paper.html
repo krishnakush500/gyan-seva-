@@ -128,7 +128,7 @@
 <body>
 <main class="app">
   <header class="top">
-    <div><h1>Create Question Paper</h1><div class="muted">GYAN SEVA · 8 pages · A4</div></div>
+    <div><h1>Create Question Paper</h1><div class="muted">GYAN SEVA · A4 · Automatic pagination</div></div>
     <a href="connected.html">← Connected Coachings</a>
   </header>
   <div class="layout">
@@ -460,7 +460,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         if(started && f.end <= end) {
           range.setEnd(node, f.end - pos);
           const span = element('span');
-          span.style.fontSize = (f.size * fitRatio) + 'pt';
+          span.style.fontSize = f.size + 'pt';
           const fragment = range.extractContents();
           fragment.querySelectorAll('[style]').forEach(child => child.style.removeProperty('font-size'));
           span.append(fragment);
@@ -630,7 +630,9 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     const set = element('div','set','प्रश्न पुस्तिका सेट कोड');
     set.append(element('div','','Question Booklet Set Code'));
     set.append(element('strong','',value('set')));
-    right.append(set, element('div','','कुल मुद्रित पृष्ठ : 8'), element('div','','Total Printed Pages : 8'), element('div','','(पूर्णांक : ' + value('marks') + ')'), element('div','','[Full Marks : ' + value('marks') + ']'));
+    const hindiCount = element('div','printed-page-count','कुल मुद्रित पृष्ठ : 8');
+    hindiCount.dataset.language = 'hi';
+    right.append(set, hindiCount, element('div','printed-page-count','Total Printed Pages : 8'), element('div','','(पूर्णांक : ' + value('marks') + ')'), element('div','','[Full Marks : ' + value('marks') + ']'));
     meta.append(left, center, right);
     content.append(meta, element('div','rule'), element('div','instruction-title','परीक्षार्थियों के लिए निर्देश / Instructions for the candidates:'));
     const list = element('ol','instructions');
@@ -742,6 +744,33 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   function fits(inner, last) {
     return last.getBoundingClientRect().bottom <= inner.getBoundingClientRect().bottom + 0.5;
   }
+  // Find a piece of a long question that fits an otherwise empty column or page.
+  function fittingPart(text, fitsPart) {
+    let low = 1, high = text.length, best = 0;
+    while(low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      if(fitsPart(text.slice(0,mid))) { best = mid; low = mid + 1; }
+      else high = mid - 1;
+    }
+    if(!best) return ['',text];
+    if(best < text.length) {
+      const boundary = text.slice(0,best).search(/\s+\S*$/);
+      if(boundary > best * .7) best = boundary;
+      // Keep Unicode surrogate pairs together.
+      if(/[\uD800-\uDBFF]/.test(text[best - 1])) best--;
+    }
+    return [text.slice(0,best),text.slice(best).trimStart()];
+  }
+  function updatePageNumbers() {
+    const sheets = Array.from($('pages').querySelectorAll('.sheet'));
+    const total = sheets.length;
+    sheets.forEach((sheet,i) => {
+      sheet.querySelector('.page-number').textContent = 'Page ' + (i + 1) + ' / ' + total;
+    });
+    $('pages').querySelectorAll('.printed-page-count').forEach(el => {
+      el.textContent = el.dataset.language === 'hi' ? 'कुल मुद्रित पृष्ठ : ' + total : 'Total Printed Pages : ' + total;
+    });
+  }
   function balancePages(size) {
     const groups = Array.from($('pages').querySelectorAll('.sheet')).slice(1).map(sheet =>
       Array.from(sheet.querySelectorAll('.question')).map(q => ({
@@ -810,7 +839,6 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       return body;
     };
     const nextPage = () => {
-      if(pages.children.length >= 8) return false;
       inner = makeSheet(pages.children.length + 1);
       return true;
     };
@@ -822,87 +850,101 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         body = createB(true,section);
       }
       for(const block of parseQuestions(value(section.questions))) {
-        const q = questionText(block);
-        if(section.marks && value(section.marks)) q.dataset.marks = value(section.marks);
-        body.append(q);
-        if(!fits(inner,body)) {
+        let remaining = block;
+        while(remaining) {
+          const makeQuestion = text => {
+            const q = questionText(text);
+            if(section.marks && value(section.marks)) q.dataset.marks = value(section.marks);
+            return q;
+          };
+          const q = makeQuestion(remaining);
+          body.append(q); arrangeOptions(q);
+          if(fits(inner,body)) break;
           q.remove();
-          const moveHeading = body.classList.contains('start') && !body.querySelector('.question');
-          if(!body.children.length || moveHeading) body.remove();
-          if(!nextPage()) return false;
-          body = createB(moveHeading,section);
-          body.append(q);
-          if(!fits(inner,body)) return false;
+          if(body.querySelector('.question')) {
+            nextPage(); body = createB(false,section); continue;
+          }
+          const [part, rest] = fittingPart(remaining, text => {
+            const test = makeQuestion(text);
+            body.append(test); arrangeOptions(test);
+            const ok = fits(inner,body);
+            test.remove(); return ok;
+          });
+          if(!part) return false;
+          const piece = makeQuestion(part);
+          body.append(piece); arrangeOptions(piece);
+          remaining = rest;
+          if(remaining) { nextPage(); body = createB(false,section); }
         }
       }
     }
     while(pages.children.length < 8) makeSheet(pages.children.length + 1);
     return true;
   }
-  let sectionFont = 11, fitRatio = 1;
+  const sectionFont = 11;
   function render() {
     previewValid = false;
     if(!/^\d{3}$/.test(value('code'))) {
       $('status').textContent = 'Enter a 3-digit subject code.';
       $('print').disabled = true; ready = false; return;
     }
-    ready = false; $('print').disabled = true;
+    ready = false; $('print').disabled = true; $('pages').replaceChildren();
+    const coverContent = cover();
+    if(!fits(coverContent.parentElement,coverContent)) {
+      $('status').textContent = 'Cover is too full. Shorten the instructions or details and generate again.';
+      return;
+    }
     const raw = value('questions');
     const blocks = raw ? parseQuestions(raw) : [];
     if(!blocks.length) {
-      $('status').textContent = 'Paste at least one question to generate the 8-page PDF.';
+      $('status').textContent = 'Paste at least one question to generate the PDF.';
       return;
     }
-    let success = false, chosen = 10;
-    for(const size of [10,9,8,7,6,5,4,3,2,1]) {
-      chosen = size;
-      fitRatio = Math.min(1,size / 10);
-      sectionFont = size + 1;
-      $('pages').replaceChildren();
-      applyLeading();
-      const leading = Math.max(1, (Number($('leading').value) || 1.38) * Math.max(.75,fitRatio));
-      $('pages').style.setProperty('--leading',leading);
-      const coverContent = cover();
-      coverContent.parentElement.parentElement.style.setProperty('--leading',leading);
-      for(let scale = 1; !fits(coverContent.parentElement,coverContent) && scale >= .25; scale -= .05) {
-        coverContent.style.zoom = scale;
-      }
-      if(!fits(coverContent.parentElement,coverContent)) continue;
-      let n = 2, page = questionPage(n,size), column = 0, failed = false;
-      for(const block of blocks) {
-        const q = questionText(block);
-        page.columns[column].append(q);
-        arrangeOptions(q);
-        if(!fits(page.columns[column],q)) {
-          q.remove();
-          if(!page.columns[column].children.length) { failed = true; break; }
-          if(column === 0) column = 1;
-          else {
-            if(n >= 8) { failed = true; break; }
-            page = questionPage(++n,size); column = 0;
-          }
-          page.columns[column].append(q);
-          arrangeOptions(q);
-          if(!fits(page.columns[column],q)) { failed = true; break; }
+    const chosen = 10;
+    let n = 2, page = questionPage(n,chosen), column = 0;
+    const advance = () => {
+      if(column === 0) column = 1;
+      else { page = questionPage(++n,chosen); column = 0; }
+    };
+    for(const block of blocks) {
+      let remaining = block;
+      while(remaining) {
+        const col = page.columns[column];
+        const q = questionText(remaining);
+        col.append(q); arrangeOptions(q);
+        if(fits(col,q)) break;
+        q.remove();
+        if(col.children.length) { advance(); continue; }
+        const [part, rest] = fittingPart(remaining, text => {
+          const test = questionText(text);
+          col.append(test); arrangeOptions(test);
+          const ok = fits(col,test);
+          test.remove(); return ok;
+        });
+        if(!part) {
+          $('status').textContent = 'A question cannot fit in the available space. Reduce its formatting size.';
+          return;
         }
-      }
-      if(!failed) {
-        while(n < 8) questionPage(++n,size);
-        if(!addSectionB()) continue;
-        $('pages').querySelectorAll('.sheet').forEach(s => s.style.setProperty('--leading',leading));
-        applyFormats();
-        $('pages').querySelectorAll('.question').forEach(arrangeOptions);
-        if(checkFormattedFit()) { success = true; break; }
+        const piece = questionText(part);
+        col.append(piece); arrangeOptions(piece);
+        remaining = rest;
+        if(remaining) advance();
       }
     }
-    fitRatio = 1;
-    if(!success) {
-      $('pages').replaceChildren(); cover();
-      $('status').textContent = 'Content exceeds 8 pages even at the smallest automatic size. Reduce content or formatting sizes before export.';
+    while(n < 8) questionPage(++n,chosen);
+    if(!addSectionB()) {
+      $('status').textContent = 'A section cannot fit on a page. Reduce its formatting size.';
+      return;
+    }
+    updatePageNumbers();
+    applyLeading(); applyFormats();
+    $('pages').querySelectorAll('.question').forEach(arrangeOptions);
+    if(!checkFormattedFit()) {
+      $('status').textContent = 'Formatting exceeds the page boundary. Adjust text size or spacing.';
       return;
     }
     previewValid = true; ready = true; $('print').disabled = false;
-    $('status').textContent = 'Ready · 8 A4 pages · ' + chosen + ' pt.' + (chosen < 8 ? ' Very small text: review readability before printing.' : '');
+    $('status').textContent = 'Ready · ' + $('pages').children.length + ' A4 pages · ' + chosen + ' pt.';
   }
   $('generate').addEventListener('click', render);
   $('print').addEventListener('click', () => {
