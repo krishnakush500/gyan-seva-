@@ -133,6 +133,14 @@
   </header>
   <div class="layout">
     <section class="panel">
+      <h2>Saved Papers</h2>
+      <label for="paperLibrary">Open a saved paper</label>
+      <select id="paperLibrary" style="width:100%;padding:9px;border:1px solid #b9c9d3;border-radius:8px"></select>
+      <div class="actions">
+        <button type="button" class="secondary" id="openPaper">Open paper</button>
+        <button type="button" class="primary" id="newPaper">New paper</button>
+      </div>
+      <hr>
       <h2>1. Paper details</h2>
       <div class="fields">
         <div class="full"><label for="name">Coaching name</label><input id="name" value="Quest Coaching Centre"></div>
@@ -248,7 +256,26 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     if($('code').value.length === 3) generateSerial();
   });
   const params = new URLSearchParams(location.search);
-  const draftKey = 'gyan-seva-paper-v1:' + (params.get('name') || 'default');
+  const libraryKey = 'gyan-seva-paper-library-v1:' + (params.get('name') || 'default');
+  let library = {papers:[], active:''};
+  try {
+    const stored = JSON.parse(localStorage.getItem(libraryKey) || 'null');
+    if(stored && Array.isArray(stored.papers)) library = stored;
+  } catch(error) {}
+  const legacyKey = 'gyan-seva-paper-v1:' + (params.get('name') || 'default');
+  let draftKey = library.active || legacyKey;
+  function refreshLibrary() {
+    const select = $('paperLibrary');
+    select.replaceChildren();
+    if(!library.papers.length) select.append(element('option','','No saved papers yet'));
+    for(const paper of library.papers) {
+      const option = element('option','',paper.title + ' · ' + new Date(paper.updated).toLocaleString());
+      option.value = paper.key;
+      select.append(option);
+    }
+    if(library.papers.some(p => p.key === draftKey)) select.value = draftKey;
+    $('openPaper').disabled = !library.papers.length;
+  }
   let formats = [], saveTimer;
   function generateSerial() {
     const code = value('code');
@@ -261,9 +288,16 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       localStorage.setItem(draftKey, JSON.stringify({
         fields:Object.fromEntries([...ids,'textSize','leading'].map(id => [id,$(id).value])), logo, formats
       }));
+      const paper = {key:draftKey,title:(value('subject') || 'Untitled paper') + ' · ' + (value('serial') || value('year') || 'Draft'),updated:Date.now()};
+      library.papers = [paper,...library.papers.filter(p => p.key !== draftKey)];
+      library.active = draftKey;
+      localStorage.setItem(libraryKey,JSON.stringify(library));
+      refreshLibrary();
       if(show) $('status').textContent = 'Draft saved in this browser.';
+      return true;
     } catch(error) {
       $('status').textContent = 'Draft could not be saved. Browser storage may be full.';
+      return false;
     }
   }
   function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveDraft(), 400); }
@@ -773,6 +807,53 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     window.print();
   });
   window.addEventListener('pagehide', () => { clearTimeout(saveTimer); saveDraft(); });
+  const fieldIds = [...ids,'textSize','leading'];
+  const initialFields = Object.fromEntries(fieldIds.map(id => [id,$(id).value]));
+  const initialLogo = logo;
+  function loadPaperData(draft) {
+    fieldIds.forEach(id => {
+      $(id).value = typeof draft?.fields?.[id] === 'string' ? draft.fields[id] : initialFields[id];
+    });
+    logo = typeof draft?.logo === 'string' ? draft.logo : initialLogo;
+    formats = Array.isArray(draft?.formats) ? draft.formats : [];
+    liveFormats = [];
+    $('logoFile').value = '';
+    applyLeading(); applyWatermarkSize(); applyColorMode();
+    $('pages').replaceChildren();
+    if(value('questions')) render();
+    else { previewValid = false; ready = false; $('print').disabled = true; cover(); }
+  }
+  $('newPaper').addEventListener('click', () => {
+    clearTimeout(saveTimer);
+    if(!saveDraft()) return;
+    const coaching = Object.fromEntries(['name','location','phone'].map(id => [id,$(id).value]));
+    const coachingLogo = logo;
+    draftKey = libraryKey + ':paper:' + (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2));
+    loadPaperData(null);
+    logo = coachingLogo;
+    Object.entries(coaching).forEach(([id,v]) => $(id).value = v);
+    $('questions').value = ''; $('questionsB').value = ''; $('questionsLong').value = '';
+    $('serial').value = $('code').value + String(Math.floor(Math.random() * 10000000)).padStart(7,'0');
+    $('pages').replaceChildren(); cover();
+    if(saveDraft()) $('status').textContent = 'New paper created. Previous papers remain in Saved Papers.';
+  });
+  $('openPaper').addEventListener('click', () => {
+    const key = $('paperLibrary').value;
+    if(!key || key === draftKey) return;
+    let draft;
+    try { draft = JSON.parse(localStorage.getItem(key) || 'null'); } catch(error) {}
+    if(!draft?.fields) { $('status').textContent = 'Saved paper could not be opened.'; return; }
+    clearTimeout(saveTimer);
+    if(!saveDraft()) return;
+    draftKey = key;
+    loadPaperData(draft);
+    library.active = key;
+    try { localStorage.setItem(libraryKey,JSON.stringify(library)); } catch(error) {
+      $('status').textContent = 'Paper opened. Could not save the active selection.'; return;
+    }
+    refreshLibrary();
+    $('status').textContent = 'Saved paper opened for editing.';
+  });
   let restored = false;
   try {
     const draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
@@ -797,6 +878,10 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   applyColorMode();
   if(restored && value('questions')) render();
   else cover();
+  if(restored && !library.papers.some(p => p.key === draftKey)) {
+    library.papers.push({key:draftKey,title:value('subject') || 'Saved paper',updated:Date.now()});
+  }
+  refreshLibrary();
   $('status').textContent = restored ? 'Saved draft restored from this browser.' : 'Fill in details and paste questions, then generate the preview.';
 </script>
 </body>
