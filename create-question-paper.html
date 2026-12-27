@@ -226,6 +226,11 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   monoToggle.value = 'color';
   monoToggle.setAttribute('aria-pressed','false');
   document.querySelector('.zoom-tools').append(monoToggle);
+  const undoButton = element('button','secondary','Undo');
+  const redoButton = element('button','secondary','Redo');
+  undoButton.type = redoButton.type = 'button';
+  undoButton.disabled = redoButton.disabled = true;
+  document.querySelector('.zoom-tools').append(undoButton,redoButton);
   function applyColorMode() {
     const mono = monoToggle.value === 'mono';
     $('pages').classList.toggle('mono',mono);
@@ -264,6 +269,61 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   } catch(error) {}
   const legacyKey = 'gyan-seva-paper-v1:' + (params.get('name') || 'default');
   let draftKey = library.active || legacyKey;
+  let historyQueue = Promise.resolve();
+  const historyDB = new Promise((resolve,reject) => {
+    if(!globalThis.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+    const request = indexedDB.open('gyan-seva-paper-history',1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('entries',{keyPath:'id'});
+      request.result.createObjectStore('heads',{keyPath:'paper'});
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  historyDB.catch(() => { $('status').textContent = 'Local history unavailable in this browser.'; });
+  function historyTask(work) {
+    const result = historyQueue.then(() => historyDB).then(work);
+    historyQueue = result.catch(() => {
+      $('status').textContent = 'History could not be saved. Check browser storage.';
+    });
+    return result;
+  }
+  function historyRequest(request) {
+    return new Promise((resolve,reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  function historyWrite(db, stores, write) {
+    return new Promise((resolve,reject) => {
+      const tx = db.transaction(stores,'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => reject(tx.error || new Error('History write failed'));
+      write(tx);
+    });
+  }
+  function snapshot() {
+    return JSON.stringify({fields:Object.fromEntries([...ids,'textSize','leading'].map(id => [id,$(id).value])),logo,formats});
+  }
+  function recordHistory(paper, data) {
+    historyTask(async db => {
+      const head = await historyRequest(db.transaction('heads').objectStore('heads').get(paper)) || {paper,cursor:null,redo:[]};
+      const current = head.cursor ? await historyRequest(db.transaction('entries').objectStore('entries').get(head.cursor)) : null;
+      if(current?.data === data) { updateHistoryButtons(head,current); return; }
+      const id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random();
+      const entry = {id,paper,parent:head.cursor,data,created:Date.now()};
+      // Previous branches remain stored when a new edit follows Undo.
+      head.cursor = id; head.redo = [];
+      await historyWrite(db,['entries','heads'],tx => {
+        tx.objectStore('entries').put(entry); tx.objectStore('heads').put(head);
+      });
+      if(paper === draftKey) updateHistoryButtons(head,entry);
+    }).catch(() => {});
+  }
+  function updateHistoryButtons(head,entry) {
+    undoButton.disabled = !entry?.parent;
+    redoButton.disabled = !head?.redo?.length;
+  }
   function refreshLibrary() {
     const select = $('paperLibrary');
     select.replaceChildren();
@@ -283,7 +343,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     $('serial').value = code + String(Math.floor(Math.random() * 10000000)).padStart(7,'0');
     dirty();
   }
-  function saveDraft(show = false) {
+  function saveDraft(show = false, trackHistory = true) {
     try {
       localStorage.setItem(draftKey, JSON.stringify({
         fields:Object.fromEntries([...ids,'textSize','leading'].map(id => [id,$(id).value])), logo, formats
@@ -292,6 +352,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       library.papers = [paper,...library.papers.filter(p => p.key !== draftKey)];
       library.active = draftKey;
       localStorage.setItem(libraryKey,JSON.stringify(library));
+      if(trackHistory) recordHistory(draftKey,snapshot());
       refreshLibrary();
       if(show) $('status').textContent = 'Draft saved in this browser.';
       return true;
@@ -301,6 +362,46 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     }
   }
   function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveDraft(), 400); }
+  function syncHistory(paper) {
+    historyTask(async db => {
+      const head = await historyRequest(db.transaction('heads').objectStore('heads').get(paper));
+      const entry = head?.cursor ? await historyRequest(db.transaction('entries').objectStore('entries').get(head.cursor)) : null;
+      if(draftKey === paper) updateHistoryButtons(head,entry);
+    }).catch(() => {});
+  }
+  function moveHistory(direction) {
+    clearTimeout(saveTimer);
+    if(!saveDraft()) return;
+    const paper = draftKey;
+    historyTask(async db => {
+      const head = await historyRequest(db.transaction('heads').objectStore('heads').get(paper));
+      if(!head || draftKey !== paper) return;
+      const current = await historyRequest(db.transaction('entries').objectStore('entries').get(head.cursor));
+      const target = direction === 'undo' ? current?.parent : head.redo[head.redo.length - 1];
+      if(!target) return;
+      const entry = await historyRequest(db.transaction('entries').objectStore('entries').get(target));
+      if(!entry || draftKey !== paper) return;
+      if(direction === 'undo') head.redo.push(head.cursor);
+      else head.redo.pop();
+      head.cursor = target;
+      await historyWrite(db,['heads'],tx => tx.objectStore('heads').put(head));
+      if(draftKey !== paper) return;
+      loadPaperData(JSON.parse(entry.data));
+      saveDraft(false,false);
+      updateHistoryButtons(head,entry);
+      $('status').textContent = direction === 'undo' ? 'Undo applied.' : 'Redo applied.';
+    }).catch(() => {});
+  }
+  undoButton.addEventListener('click', () => moveHistory('undo'));
+  redoButton.addEventListener('click', () => moveHistory('redo'));
+  document.addEventListener('keydown', event => {
+    if(!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if(key === 'z' || key === 'y') {
+      event.preventDefault();
+      moveHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+    }
+  });
   ['name','location','phone'].forEach(id => { if(params.get(id)) $(id).value = params.get(id); });
   if(params.get('logo') && /^(https?:|data:image\/)/i.test(params.get('logo'))) logo = params.get('logo');
   function element(tag, cls, value) {
@@ -807,6 +908,9 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     window.print();
   });
   window.addEventListener('pagehide', () => { clearTimeout(saveTimer); saveDraft(); });
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'hidden') { clearTimeout(saveTimer); saveDraft(); }
+  });
   const fieldIds = [...ids,'textSize','leading'];
   const initialFields = Object.fromEntries(fieldIds.map(id => [id,$(id).value]));
   const initialLogo = logo;
@@ -836,6 +940,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     $('serial').value = $('code').value + String(Math.floor(Math.random() * 10000000)).padStart(7,'0');
     $('pages').replaceChildren(); cover();
     if(saveDraft()) $('status').textContent = 'New paper created. Previous papers remain in Saved Papers.';
+    syncHistory(draftKey);
   });
   $('openPaper').addEventListener('click', () => {
     const key = $('paperLibrary').value;
@@ -852,6 +957,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       $('status').textContent = 'Paper opened. Could not save the active selection.'; return;
     }
     refreshLibrary();
+    syncHistory(draftKey);
     $('status').textContent = 'Saved paper opened for editing.';
   });
   let restored = false;
@@ -882,6 +988,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     library.papers.push({key:draftKey,title:value('subject') || 'Saved paper',updated:Date.now()});
   }
   refreshLibrary();
+  recordHistory(draftKey,snapshot());
   $('status').textContent = restored ? 'Saved draft restored from this browser.' : 'Fill in details and paste questions, then generate the preview.';
 </script>
 </body>
