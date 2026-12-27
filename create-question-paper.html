@@ -250,6 +250,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
 <script src="jspdf.umd.min.js"></script>
 <script>
   const $ = id => document.getElementById(id);
+  let formatScale = 1;
   const fieldSizeKeys = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','questionSummary','time','timeHindi','serial','instructions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','longName','longIntro','longTotal','longMarks'];
   fieldSizeKeys.forEach(id => {
     const field = $(id);
@@ -268,7 +269,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   });
   function styleField(el, id) {
     const pt = Number($('fontField_' + id)?.value);
-    if(el && pt >= 6 && pt <= 36) el.style.fontSize = pt + 'pt';
+    if(el && pt >= 6 && pt <= 36) el.style.fontSize = Math.max(6,pt * formatScale) + 'pt';
     return el;
   }
   const monoToggle = element('button','secondary mono-toggle','Black & White');
@@ -546,7 +547,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         if(started && f.end <= end) {
           range.setEnd(node, f.end - pos);
           const span = element('span');
-          span.style.fontSize = f.size + 'pt';
+          span.style.fontSize = Math.max(6,f.size * formatScale) + 'pt';
           const fragment = range.extractContents();
           fragment.querySelectorAll('[style]').forEach(child => child.style.removeProperty('font-size'));
           span.append(fragment);
@@ -771,9 +772,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     styleField(leftLines[3],'timeHindi'); styleField(leftLines[4],'time');
     styleField(right.children[3],'marks'); styleField(right.children[4],'marks');
     const brandText = mast.querySelector('.brand');
-    if(!$('fontField_name').value) {
-      for(let pt = 18; pt > 10 && brandText.scrollWidth > brandText.clientWidth; pt--) brandText.style.fontSize = pt + 'pt';
-    }
+    for(let pt = 18; pt > 10 && brandText.scrollWidth > brandText.clientWidth; pt--) brandText.style.fontSize = pt + 'pt';
     if(brandText.scrollWidth > brandText.clientWidth) brandText.style.whiteSpace = 'normal';
     return content;
   }
@@ -850,7 +849,6 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       inner.append(intro);
     }
     const columns = element('div','section-columns');
-    columns.dataset.section = 'questions';
     columns.style.fontSize = size + 'pt';
     const left = element('div','section-column'), right = element('div','section-column');
     columns.append(left,right);
@@ -961,7 +959,6 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     columns.style.gridTemplateRows = 'auto';
     const createB = (start, section) => {
       const body = element('div',start ? 'section-b start' : 'section-b');
-      body.dataset.section = section.questions;
       body.style.fontSize = sectionFonts[section.questions] + 'pt';
       if(start) {
         if(value(section.name)) {
@@ -996,7 +993,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
             if(section.marks && value(section.marks)) {
               q.dataset.marks = value(section.marks);
               const pt = Number($('fontField_' + section.marks)?.value);
-              if(pt >= 6 && pt <= 36) q.style.setProperty('--marks-size',pt + 'pt');
+              if(pt >= 6 && pt <= 36) q.style.setProperty('--marks-size',Math.max(6,pt * formatScale) + 'pt');
             }
             return q;
           };
@@ -1108,7 +1105,8 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     try {
       const requested = Object.fromEntries([['questions','sizeA',10],['questionsB','sizeB',11],['questionsLong','sizeLong',11]].map(([key,id,fallback]) =>
         [key,Math.max(6,Math.min(24,Number($(id).value) || fallback))]));
-      for(const scale of [1]) {
+      for(const scale of [1,.98,.95,.92,.89,.85,.8,.75,.7,.65,.6]) {
+        formatScale = scale;
         sectionFonts = Object.fromEntries(Object.entries(requested).map(([key,pt]) => [key,Math.max(6,Math.round(pt * scale * 2) / 2)]));
         const size = sectionFonts.questions;
         layoutScale = Math.max(.78, scale);
@@ -1118,7 +1116,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         try {
           if(!paginate(blocks,size)) continue;
           previewValid = true; ready = true; $('print').disabled = false;
-          $('status').textContent = 'Ready · 8 A4 pages · A ' + size + ' pt · B ' + sectionFonts.questionsB + ' pt · Long ' + sectionFonts.questionsLong + ' pt.';
+          $('status').textContent = 'Ready · 8 A4 pages · A ' + size + ' pt · B ' + sectionFonts.questionsB + ' pt · Long ' + sectionFonts.questionsLong + ' pt.' + (scale < 1 ? ' Fonts adjusted to fit.' : '');
           return;
         } catch(error) {
           if(!(error instanceof PageLimitError)) throw error;
@@ -1127,6 +1125,19 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       // Keep the content visible for editing when the eight-page layout cannot fit.
       enforcePageLimit = false;
       const fitsPreview = paginate(blocks,sectionFonts.questions);
+      if(!fitsPreview) {
+        // A saved selection size may no longer fit after reflow. Show a safe
+        // preview while retaining those edits for the user to revise.
+        const savedFormats = formats;
+        let safeFit = false;
+        try { formats = []; safeFit = paginate(blocks,sectionFonts.questions); }
+        finally { formats = savedFormats; }
+        if(safeFit && $('pages').children.length === 8) {
+          previewValid = true; ready = true; $('print').disabled = false;
+          $('status').textContent = 'Ready · 8 A4 pages. Selected-text formatting was omitted to keep content above the footer.';
+          return;
+        }
+      }
       if(printableTextFits()) {
         previewValid = true; ready = true; $('print').disabled = false;
         $('status').textContent = 'Ready · 8 A4 pages. All text is above the footer.';
@@ -1150,12 +1161,6 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         $('status').textContent = 'Enter a font size between 6 and 24 pt.';
         return;
       }
-      const section = {sizeA:'questions',sizeB:'questionsB',sizeLong:'questionsLong'}[button.dataset.sectionSize];
-      const nodes = Array.from($('pages').querySelectorAll(formatSelector));
-      formats = formats.filter(f => {
-        const node = nodes[f.index];
-        return !(node?.matches('.question') && node.textContent === f.text && node.closest('[data-section]')?.dataset.section === section);
-      });
       safeRender();
       scheduleSave();
     });
@@ -1174,33 +1179,6 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     });
   });
   let exportingPdf = false;
-  // html2canvas does not lay out CSS grids like the browser. Capture the
-  // browser's measured grid positions before rasterizing each sheet.
-  function freezeExportGrids(root) {
-    const grids = Array.from(root.querySelectorAll('.mast, .meta, .section-columns, .option-grid'));
-    const layouts = grids.map(grid => {
-      const box = grid.getBoundingClientRect();
-      return {
-        grid, width:box.width, height:box.height,
-        children:Array.from(grid.children).map(child => {
-          const r = child.getBoundingClientRect();
-          return {child, left:r.left - box.left - grid.clientLeft,
-            top:r.top - box.top - grid.clientTop, width:r.width, height:r.height};
-        })
-      };
-    });
-    for(const {grid,width,height,children} of layouts) {
-      grid.style.display = 'block';
-      grid.style.position = 'relative';
-      grid.style.width = width + 'px';
-      grid.style.height = height + 'px';
-      grid.style.flex = 'none';
-      for(const {child,left,top,width,height} of children) {
-        Object.assign(child.style,{position:'absolute',left:left + 'px',top:top + 'px',
-          width:width + 'px',height:height + 'px',margin:'0',flex:'none'});
-      }
-    }
-  }
   async function downloadPdf() {
     if(exportingPdf) return;
     if(!ready) safeRender();
@@ -1208,7 +1186,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       $('status').textContent += ' PDF cannot be downloaded until all text fits within 8 pages.';
       return;
     }
-    const host = element('div','pdf-export-host');
+    const host = element('div','pdf-export-host pdf-export');
     const exportPages = element('div');
     exportPages.id = 'pdf-render-pages';
     exportPages.className = $('pages').className;
@@ -1223,17 +1201,6 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     try {
       if(typeof html2canvas !== 'function' || !window.jspdf?.jsPDF) throw new Error('PDF libraries unavailable');
       if(document.fonts?.ready) await document.fonts.ready;
-      freezeExportGrids(exportPages);
-      for(const sheet of exportPages.querySelectorAll('.sheet')) {
-        const limit = sheet.querySelector('.page-number').getBoundingClientRect().top - 1;
-        for(const question of sheet.querySelectorAll('.question')) {
-          const range = document.createRange();
-          range.selectNodeContents(question);
-          if(Array.from(range.getClientRects()).some(rect => rect.bottom > limit)) {
-            throw new Error('Question crosses the footer in PDF layout');
-          }
-        }
-      }
       const pdf = new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
       const sheets = Array.from(exportPages.querySelectorAll('.sheet'));
       if(!sheets.length) throw new Error('No preview pages');
