@@ -250,7 +250,6 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
 <script src="jspdf.umd.min.js"></script>
 <script>
   const $ = id => document.getElementById(id);
-  let formatScale = 1;
   const fieldSizeKeys = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','questionSummary','time','timeHindi','serial','instructions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','longName','longIntro','longTotal','longMarks'];
   fieldSizeKeys.forEach(id => {
     const field = $(id);
@@ -269,7 +268,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   });
   function styleField(el, id) {
     const pt = Number($('fontField_' + id)?.value);
-    if(el && pt >= 6 && pt <= 36) el.style.fontSize = Math.max(6,pt * formatScale) + 'pt';
+    if(el && pt >= 6 && pt <= 36) el.style.fontSize = pt + 'pt';
     return el;
   }
   const monoToggle = element('button','secondary mono-toggle','Black & White');
@@ -547,7 +546,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         if(started && f.end <= end) {
           range.setEnd(node, f.end - pos);
           const span = element('span');
-          span.style.fontSize = Math.max(6,f.size * formatScale) + 'pt';
+          span.style.fontSize = f.size + 'pt';
           const fragment = range.extractContents();
           fragment.querySelectorAll('[style]').forEach(child => child.style.removeProperty('font-size'));
           span.append(fragment);
@@ -993,7 +992,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
             if(section.marks && value(section.marks)) {
               q.dataset.marks = value(section.marks);
               const pt = Number($('fontField_' + section.marks)?.value);
-              if(pt >= 6 && pt <= 36) q.style.setProperty('--marks-size',Math.max(6,pt * formatScale) + 'pt');
+              if(pt >= 6 && pt <= 36) q.style.setProperty('--marks-size',pt + 'pt');
             }
             return q;
           };
@@ -1105,8 +1104,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     try {
       const requested = Object.fromEntries([['questions','sizeA',10],['questionsB','sizeB',11],['questionsLong','sizeLong',11]].map(([key,id,fallback]) =>
         [key,Math.max(6,Math.min(24,Number($(id).value) || fallback))]));
-      for(const scale of [1,.98,.95,.92,.89,.85,.8,.75,.7,.65,.6]) {
-        formatScale = scale;
+      for(const scale of [1]) {
         sectionFonts = Object.fromEntries(Object.entries(requested).map(([key,pt]) => [key,Math.max(6,Math.round(pt * scale * 2) / 2)]));
         const size = sectionFonts.questions;
         layoutScale = Math.max(.78, scale);
@@ -1116,7 +1114,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         try {
           if(!paginate(blocks,size)) continue;
           previewValid = true; ready = true; $('print').disabled = false;
-          $('status').textContent = 'Ready · 8 A4 pages · A ' + size + ' pt · B ' + sectionFonts.questionsB + ' pt · Long ' + sectionFonts.questionsLong + ' pt.' + (scale < 1 ? ' Fonts adjusted to fit.' : '');
+          $('status').textContent = 'Ready · 8 A4 pages · A ' + size + ' pt · B ' + sectionFonts.questionsB + ' pt · Long ' + sectionFonts.questionsLong + ' pt.';
           return;
         } catch(error) {
           if(!(error instanceof PageLimitError)) throw error;
@@ -1125,19 +1123,6 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       // Keep the content visible for editing when the eight-page layout cannot fit.
       enforcePageLimit = false;
       const fitsPreview = paginate(blocks,sectionFonts.questions);
-      if(!fitsPreview) {
-        // A saved selection size may no longer fit after reflow. Show a safe
-        // preview while retaining those edits for the user to revise.
-        const savedFormats = formats;
-        let safeFit = false;
-        try { formats = []; safeFit = paginate(blocks,sectionFonts.questions); }
-        finally { formats = savedFormats; }
-        if(safeFit && $('pages').children.length === 8) {
-          previewValid = true; ready = true; $('print').disabled = false;
-          $('status').textContent = 'Ready · 8 A4 pages. Selected-text formatting was omitted to keep content above the footer.';
-          return;
-        }
-      }
       if(printableTextFits()) {
         previewValid = true; ready = true; $('print').disabled = false;
         $('status').textContent = 'Ready · 8 A4 pages. All text is above the footer.';
