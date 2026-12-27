@@ -250,6 +250,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
 <script src="jspdf.umd.min.js"></script>
 <script>
   const $ = id => document.getElementById(id);
+  let formatScale = 1;
   const fieldSizeKeys = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','questionSummary','time','timeHindi','serial','instructions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','longName','longIntro','longTotal','longMarks'];
   fieldSizeKeys.forEach(id => {
     const field = $(id);
@@ -268,7 +269,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   });
   function styleField(el, id) {
     const pt = Number($('fontField_' + id)?.value);
-    if(el && pt >= 6 && pt <= 36) el.style.fontSize = pt + 'pt';
+    if(el && pt >= 6 && pt <= 36) el.style.fontSize = Math.max(6,pt * formatScale) + 'pt';
     return el;
   }
   const monoToggle = element('button','secondary mono-toggle','Black & White');
@@ -466,7 +467,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   function dirty() {
     ready = false;
     previewValid = false;
-    $('print').disabled = true;
+    updatePdfButton();
     $('status').textContent = 'Details changed. Generate preview to update the paper.';
     scheduleSave();
     schedulePreview();
@@ -492,6 +493,10 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       $('print').disabled = true;
       $('status').textContent = 'Preview could not finish. Your draft is preserved. Generate again.';
     }
+    finally { updatePdfButton(); }
+  }
+  function updatePdfButton() {
+    $('print').disabled = exportingPdf || !(value('questions') || value('questionsB') || value('questionsLong'));
   }
   ['questions','questionsB','questionsLong'].forEach(id => {
     $(id).addEventListener('input', schedulePreview);
@@ -502,12 +507,12 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   $('leading').addEventListener('input', () => {
     applyLeading();
     ready = previewValid && checkFormattedFit();
-    $('print').disabled = !ready;
+    updatePdfButton();
     $('status').textContent = ready ? 'Line spacing updated.' : 'Generate preview or reduce spacing if content exceeds the page.';
     scheduleSave();
   });
   $('leading').addEventListener('change', () => {
-    if(previewValid) render();
+    if(previewValid) safeRender();
   });
   $('textSize').addEventListener('input', scheduleSave);
   let layoutScale = 1;
@@ -542,7 +547,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         if(started && f.end <= end) {
           range.setEnd(node, f.end - pos);
           const span = element('span');
-          span.style.fontSize = f.size + 'pt';
+          span.style.fontSize = Math.max(6,f.size * formatScale) + 'pt';
           const fragment = range.extractContents();
           fragment.querySelectorAll('[style]').forEach(child => child.style.removeProperty('font-size'));
           span.append(fragment);
@@ -646,7 +651,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     }
     $('pages').querySelectorAll('.question').forEach(arrangeOptions);
     ready = previewValid && checkFormattedFit();
-    $('print').disabled = !ready;
+    updatePdfButton();
     if(previewValid && !ready) {
       formats = previousFormats;
       safeRender();
@@ -677,6 +682,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     reader.readAsDataURL(file);
   });
   let enforcePageLimit = false;
+  let layoutComplete = false;
   let sectionFonts = {questions:10, questionsB:11, questionsLong:11};
   class PageLimitError extends Error {}
   function makeSheet(n) {
@@ -987,7 +993,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
             if(section.marks && value(section.marks)) {
               q.dataset.marks = value(section.marks);
               const pt = Number($('fontField_' + section.marks)?.value);
-              if(pt >= 6 && pt <= 36) q.style.setProperty('--marks-size',pt + 'pt');
+              if(pt >= 6 && pt <= 36) q.style.setProperty('--marks-size',Math.max(6,pt * formatScale) + 'pt');
             }
             return q;
           };
@@ -1022,6 +1028,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     return true;
   }
   function paginate(blocks, chosen) {
+    layoutComplete = false;
     $('pages').replaceChildren();
     cover();
     let n = 2, page = questionPage(n,chosen), column = 0;
@@ -1063,7 +1070,24 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     updatePageNumbers();
     applyLeading(); applyFormats();
     $('pages').querySelectorAll('.question').forEach(arrangeOptions);
+    layoutComplete = true;
     return checkFormattedFit();
+  }
+  function printableTextFits() {
+    const sheets = Array.from($('pages').querySelectorAll('.sheet'));
+    if(!layoutComplete || sheets.length !== 8) return false;
+    return sheets.every(sheet => {
+      const limit = sheet.querySelector('.page-number').getBoundingClientRect().top - 1;
+      const walker = document.createTreeWalker(sheet.querySelector('.sheet-inner'),NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      let node;
+      while((node = walker.nextNode())) {
+        if(!node.textContent.trim() || node.parentElement.closest('.math-source, .fraction-slash')) continue;
+        range.selectNodeContents(node);
+        if(Array.from(range.getClientRects()).some(rect => rect.bottom > limit)) return false;
+      }
+      return true;
+    });
   }
   function render() {
     previewValid = false; ready = false; $('print').disabled = true;
@@ -1081,7 +1105,8 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     try {
       const requested = Object.fromEntries([['questions','sizeA',10],['questionsB','sizeB',11],['questionsLong','sizeLong',11]].map(([key,id,fallback]) =>
         [key,Math.max(6,Math.min(24,Number($(id).value) || fallback))]));
-      for(const scale of [1]) {
+      for(const scale of [1,.98,.95,.92,.89,.85,.8,.75,.7,.65,.6]) {
+        formatScale = scale;
         sectionFonts = Object.fromEntries(Object.entries(requested).map(([key,pt]) => [key,Math.max(6,Math.round(pt * scale * 2) / 2)]));
         const size = sectionFonts.questions;
         layoutScale = Math.max(.78, scale);
@@ -1091,7 +1116,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         try {
           if(!paginate(blocks,size)) continue;
           previewValid = true; ready = true; $('print').disabled = false;
-          $('status').textContent = 'Ready · 8 A4 pages · A ' + size + ' pt · B ' + sectionFonts.questionsB + ' pt · Long ' + sectionFonts.questionsLong + ' pt.';
+          $('status').textContent = 'Ready · 8 A4 pages · A ' + size + ' pt · B ' + sectionFonts.questionsB + ' pt · Long ' + sectionFonts.questionsLong + ' pt.' + (scale < 1 ? ' Fonts adjusted to fit.' : '');
           return;
         } catch(error) {
           if(!(error instanceof PageLimitError)) throw error;
@@ -1104,8 +1129,19 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         // A saved selection size may no longer fit after reflow. Show a safe
         // preview while retaining those edits for the user to revise.
         const savedFormats = formats;
-        try { formats = []; paginate(blocks,sectionFonts.questions); }
+        let safeFit = false;
+        try { formats = []; safeFit = paginate(blocks,sectionFonts.questions); }
         finally { formats = savedFormats; }
+        if(safeFit && $('pages').children.length === 8) {
+          previewValid = true; ready = true; $('print').disabled = false;
+          $('status').textContent = 'Ready · 8 A4 pages. Selected-text formatting was omitted to keep content above the footer.';
+          return;
+        }
+      }
+      if(printableTextFits()) {
+        previewValid = true; ready = true; $('print').disabled = false;
+        $('status').textContent = 'Ready · 8 A4 pages. All text is above the footer.';
+        return;
       }
       previewValid = false; ready = false; $('print').disabled = true;
       $('status').textContent = $('pages').children.length > 8
@@ -1125,7 +1161,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         $('status').textContent = 'Enter a font size between 6 and 24 pt.';
         return;
       }
-      render();
+      safeRender();
       scheduleSave();
     });
   });
@@ -1144,7 +1180,12 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   });
   let exportingPdf = false;
   async function downloadPdf() {
-    if(!ready || exportingPdf) return;
+    if(exportingPdf) return;
+    if(!ready) safeRender();
+    if(!ready) {
+      $('status').textContent += ' PDF cannot be downloaded until all text fits within 8 pages.';
+      return;
+    }
     const host = element('div','pdf-export-host pdf-export');
     const exportPages = element('div');
     exportPages.id = 'pdf-render-pages';
@@ -1183,7 +1224,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     } finally {
       host.remove();
       exportingPdf = false;
-      $('print').disabled = !ready;
+      updatePdfButton();
     }
   }
   $('print').addEventListener('click', downloadPdf);
