@@ -424,7 +424,29 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     $('print').disabled = true;
     $('status').textContent = 'Details changed. Generate preview to update the paper.';
     scheduleSave();
+    schedulePreview();
   }
+  let previewTimer;
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      if(value('questions') || value('questionsB') || value('questionsLong')) safeRender();
+    }, 700);
+  }
+  function safeRender() {
+    const scroller = document.querySelector('.preview-scroll');
+    const top = scroller.scrollTop, left = scroller.scrollLeft;
+    try { render(); scroller.scrollTop = top; scroller.scrollLeft = left; }
+    catch(error) {
+      console.error('Paper preview failed',error);
+      enforcePageLimit = false; previewValid = false; ready = false;
+      $('print').disabled = true;
+      $('status').textContent = 'Preview could not finish. Your draft is preserved. Generate again.';
+    }
+  }
+  ['questions','questionsB','questionsLong'].forEach(id => {
+    $(id).addEventListener('input', schedulePreview);
+  });
   ids.filter(id => id !== 'watermarkSize').forEach(id => $(id).addEventListener('input', dirty));
   $('randomSerial').addEventListener('click', generateSerial);
   $('saveDraft').addEventListener('click', () => saveDraft(true));
@@ -927,7 +949,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         if(remaining) advance();
       }
     }
-    if(!value('questionsB') && !value('questionsLong') && !balancePages(chosen)) return false;
+    if(enforcePageLimit && n <= 8 && !value('questionsB') && !value('questionsLong') && !balancePages(chosen)) return false;
     if(!addSectionB()) return false;
     while($('pages').children.length < 8) makeSheet($('pages').children.length + 1);
     updatePageNumbers();
@@ -942,8 +964,8 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       return;
     }
     const blocks = parseQuestions(value('questions'));
-    if(!blocks.length) {
-      $('status').textContent = 'Paste at least one question to generate the PDF.';
+    if(!blocks.length && !value('questionsB') && !value('questionsLong')) {
+      $('status').textContent = 'Paste questions in at least one section to generate the PDF.';
       return;
     }
     applyLeading();
@@ -951,7 +973,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     try {
       const requested = Object.fromEntries([['questions','sizeA',10],['questionsB','sizeB',11],['questionsLong','sizeLong',11]].map(([key,id,fallback]) =>
         [key,Math.max(6,Math.min(24,Number($(id).value) || fallback))]));
-      for(const scale of [1,.95,.9,.85,.8,.75,.7,.65,.6]) {
+      for(const scale of [1]) {
         sectionFonts = Object.fromEntries(Object.entries(requested).map(([key,pt]) => [key,Math.max(6,Math.round(pt * scale * 2) / 2)]));
         const size = sectionFonts.questions;
         layoutScale = Math.max(.78, scale);
@@ -967,14 +989,19 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
           if(!(error instanceof PageLimitError)) throw error;
         }
       }
-      $('pages').replaceChildren();
-      layoutScale = 1;
-      $('status').textContent = 'Content cannot fit safely in 8 pages at 6 pt. Shorten the text or reduce custom text sizes.';
+      // Keep the content visible for editing when the eight-page layout cannot fit.
+      enforcePageLimit = false;
+      const fitsPreview = paginate(blocks,sectionFonts.questions);
+      previewValid = false; ready = false; $('print').disabled = true;
+      $('status').textContent = $('pages').children.length > 8
+        ? 'Preview has ' + $('pages').children.length + ' pages. Reduce section fonts or shorten text to print in 8 pages.'
+        : fitsPreview ? 'Preview ready for editing. Adjust formatting and generate again for 8-page print.'
+        : 'Preview shown. Reduce custom text sizes or spacing to keep text above the footer.';
     } finally {
       enforcePageLimit = false;
     }
   }
-  $('generate').addEventListener('click', render);
+  $('generate').addEventListener('click', safeRender);
   document.querySelectorAll('[data-section-size]').forEach(button => {
     button.addEventListener('click', () => {
       const input = $(button.dataset.sectionSize);
@@ -1009,7 +1036,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     $('logoFile').value = '';
     applyLeading(); applyWatermarkSize(); applyColorMode();
     $('pages').replaceChildren();
-    if(value('questions')) render();
+      if(value('questions') || value('questionsB') || value('questionsLong')) render();
     else { previewValid = false; ready = false; $('print').disabled = true; cover(); }
   }
   $('newPaper').addEventListener('click', () => {
@@ -1067,14 +1094,16 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   applyLeading();
   applyWatermarkSize();
   applyColorMode();
-  if(restored && value('questions')) render();
+  if(restored && (value('questions') || value('questionsB') || value('questionsLong'))) render();
   else cover();
   if(restored && !library.papers.some(p => p.key === draftKey)) {
     library.papers.push({key:draftKey,title:value('subject') || 'Saved paper',updated:Date.now()});
   }
   refreshLibrary();
   recordHistory(draftKey,snapshot());
-  $('status').textContent = restored ? 'Saved draft restored from this browser.' : 'Fill in details and paste questions, then generate the preview.';
+  if(!restored || !(value('questions') || value('questionsB') || value('questionsLong'))) {
+    $('status').textContent = restored ? 'Saved draft restored from this browser.' : 'Fill in details and paste questions, then generate the preview.';
+  }
 </script>
 </body>
 </html>
