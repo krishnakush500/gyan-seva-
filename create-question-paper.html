@@ -40,7 +40,7 @@
     .zoom-tools label { margin:0 }
     .zoom-tools button { padding:5px 10px }
     .preview-scroll { overflow:auto; padding:2px 2px 16px; flex:1; min-height:0; overscroll-behavior:contain }
-    #pages { width:210mm; margin:0 auto; color:#111; font-family:"Times New Roman", "Nirmala UI", serif }
+    #pages, #pdf-render-pages { width:210mm; margin:0 auto; color:#111; font-family:"Times New Roman", "Nirmala UI", serif }
     .sheet { width:210mm; height:297mm; background:white; padding:12mm; position:relative; margin:0 0 14px; box-shadow:0 2px 12px #20304025; overflow:hidden; display:flex; flex-direction:column }
     .sheet-inner { flex:1; min-height:0; position:relative; margin-bottom:2mm }
     .mast { display:grid; grid-template-columns:24mm minmax(0,1fr) 44mm; align-items:center; background:#56585a; color:white; min-height:23mm; border:1px solid #555; text-align:center; font-family:Arial, "Nirmala UI", sans-serif }
@@ -75,7 +75,7 @@
     .instructions li { padding-left:1mm; margin-bottom:1.5mm; white-space:pre-line }
     .watermark { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:var(--watermark-size,75mm); height:var(--watermark-size,75mm); opacity:.12; pointer-events:none; z-index:0 }
     .watermark img { width:100%; height:100%; object-fit:contain }
-    #pages.mono img { filter:grayscale(1) }
+    #pages.mono img, #pdf-render-pages.mono img { filter:grayscale(1) }
     #pages.mono .mast { background:#555; color:#fff }
     .zoom-tools .mono-toggle[aria-pressed="true"] { background:#17283a; color:white }
     .sheet-inner > .running, .question-body { position:relative; z-index:1 }
@@ -121,6 +121,22 @@
     .field-size-tools input { width:65px; padding:5px; font-size:.8rem }
     .field-size-tools button { padding:5px 9px; font-size:.75rem }
     .page-number { flex:0 0 auto; border-top:1px solid #777; text-align:center; font-size:9pt; padding-top:2mm; margin-top:2mm }
+    .pdf-export-host { position:fixed; left:-100000px; top:0; width:210mm; pointer-events:none }
+    .pdf-export .sheet { margin:0; box-shadow:none }
+    .pdf-export .mast { display:flex }
+    .pdf-export .mast > .logo { flex:0 0 24mm }
+    .pdf-export .mast > div:nth-child(2) { flex:1; min-width:0 }
+    .pdf-export .helpline { flex:0 0 44mm }
+    .pdf-export .meta { display:flex }
+    .pdf-export .meta > div:nth-child(1) { flex:1.15; min-width:0 }
+    .pdf-export .meta > div:nth-child(2) { flex:1.35; min-width:0 }
+    .pdf-export .meta > div:nth-child(3) { flex:.85; min-width:0 }
+    .pdf-export .section-columns { display:flex }
+    .pdf-export .section-column { width:50%; flex:0 0 50% }
+    .pdf-export .option-grid { display:flex; flex-wrap:wrap }
+    .pdf-export .option-grid .option { width:24% }
+    .pdf-export .option-grid.two .option { width:49% }
+    .pdf-export .option-grid.one .option { width:100% }
     @media(max-width:850px) { .layout { grid-template-columns:1fr; grid-template-rows:minmax(0, 35%) minmax(0, 1fr); gap:8px } .app { padding:12px } .panel { padding:12px } }
     @page { size:A4 portrait; margin:0 }
     @media print {
@@ -219,7 +235,8 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       </div>
       <div class="actions">
         <button class="primary" id="generate" type="button">Generate preview</button>
-        <button class="secondary" id="print" type="button" disabled>Save / Download PDF</button>
+        <button class="secondary" id="print" type="button" disabled>Download PDF</button>
+        <button class="secondary" id="browserPrint" type="button" hidden>Open browser print</button>
       </div>
       <p class="status" id="status" role="status" aria-live="polite"></p>
     </section>
@@ -229,6 +246,8 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     </section>
   </div>
 </main>
+<script src="html2canvas.min.js"></script>
+<script src="jspdf.umd.min.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const fieldSizeKeys = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','questionSummary','time','timeHindi','serial','instructions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','longName','longIntro','longTotal','longMarks'];
@@ -1123,7 +1142,52 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       scheduleSave();
     });
   });
-  $('print').addEventListener('click', () => {
+  let exportingPdf = false;
+  async function downloadPdf() {
+    if(!ready || exportingPdf) return;
+    const host = element('div','pdf-export-host pdf-export');
+    const exportPages = element('div');
+    exportPages.id = 'pdf-render-pages';
+    exportPages.className = $('pages').className;
+    exportPages.style.cssText = $('pages').style.cssText;
+    exportPages.style.zoom = '1';
+    Array.from($('pages').querySelectorAll('.sheet')).forEach(sheet => exportPages.append(sheet.cloneNode(true)));
+    host.append(exportPages);
+    exportingPdf = true;
+    $('print').disabled = true;
+    $('browserPrint').hidden = true;
+    document.body.append(host);
+    try {
+      if(typeof html2canvas !== 'function' || !window.jspdf?.jsPDF) throw new Error('PDF libraries unavailable');
+      if(document.fonts?.ready) await document.fonts.ready;
+      const pdf = new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+      const sheets = Array.from(exportPages.querySelectorAll('.sheet'));
+      if(!sheets.length) throw new Error('No preview pages');
+      for(let i = 0; i < sheets.length; i++) {
+        $('status').textContent = 'Preparing PDF · page ' + (i + 1) + ' / ' + sheets.length;
+        const canvas = await html2canvas(sheets[i], {
+          scale:2, backgroundColor:'#ffffff', useCORS:true,
+          logging:false, width:sheets[i].offsetWidth, height:sheets[i].offsetHeight
+        });
+        if(i) pdf.addPage('a4','portrait');
+        pdf.addImage(canvas.toDataURL('image/jpeg',0.95),'JPEG',0,0,210,297,undefined,'FAST');
+        canvas.width = canvas.height = 0;
+      }
+      const filename = ((value('subject') || 'Question Paper') + ' - ' + value('name')).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_');
+      pdf.save(filename + '.pdf');
+      $('status').textContent = 'PDF download started.';
+    } catch(error) {
+      console.error('PDF export failed',error);
+      $('browserPrint').hidden = false;
+      $('status').textContent = 'PDF download failed. Use Open browser print and choose Save as PDF.';
+    } finally {
+      host.remove();
+      exportingPdf = false;
+      $('print').disabled = !ready;
+    }
+  }
+  $('print').addEventListener('click', downloadPdf);
+  $('browserPrint').addEventListener('click', () => {
     if(!ready) return;
     document.title = (value('subject') || 'Question Paper') + ' - ' + value('name');
     window.print();
