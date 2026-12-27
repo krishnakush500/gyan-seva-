@@ -771,7 +771,9 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     styleField(leftLines[3],'timeHindi'); styleField(leftLines[4],'time');
     styleField(right.children[3],'marks'); styleField(right.children[4],'marks');
     const brandText = mast.querySelector('.brand');
-    for(let pt = 18; pt > 10 && brandText.scrollWidth > brandText.clientWidth; pt--) brandText.style.fontSize = pt + 'pt';
+    if(!$('fontField_name').value) {
+      for(let pt = 18; pt > 10 && brandText.scrollWidth > brandText.clientWidth; pt--) brandText.style.fontSize = pt + 'pt';
+    }
     if(brandText.scrollWidth > brandText.clientWidth) brandText.style.whiteSpace = 'normal';
     return content;
   }
@@ -848,6 +850,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       inner.append(intro);
     }
     const columns = element('div','section-columns');
+    columns.dataset.section = 'questions';
     columns.style.fontSize = size + 'pt';
     const left = element('div','section-column'), right = element('div','section-column');
     columns.append(left,right);
@@ -958,6 +961,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     columns.style.gridTemplateRows = 'auto';
     const createB = (start, section) => {
       const body = element('div',start ? 'section-b start' : 'section-b');
+      body.dataset.section = section.questions;
       body.style.fontSize = sectionFonts[section.questions] + 'pt';
       if(start) {
         if(value(section.name)) {
@@ -1146,6 +1150,12 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         $('status').textContent = 'Enter a font size between 6 and 24 pt.';
         return;
       }
+      const section = {sizeA:'questions',sizeB:'questionsB',sizeLong:'questionsLong'}[button.dataset.sectionSize];
+      const nodes = Array.from($('pages').querySelectorAll(formatSelector));
+      formats = formats.filter(f => {
+        const node = nodes[f.index];
+        return !(node?.matches('.question') && node.textContent === f.text && node.closest('[data-section]')?.dataset.section === section);
+      });
       safeRender();
       scheduleSave();
     });
