@@ -460,7 +460,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         if(started && f.end <= end) {
           range.setEnd(node, f.end - pos);
           const span = element('span');
-          span.style.fontSize = f.size + 'pt';
+          span.style.fontSize = (f.size * fitRatio) + 'pt';
           const fragment = range.extractContents();
           fragment.querySelectorAll('[style]').forEach(child => child.style.removeProperty('font-size'));
           span.append(fragment);
@@ -794,6 +794,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     columns.style.gridTemplateRows = 'auto';
     const createB = (start, section) => {
       const body = element('div',start ? 'section-b start' : 'section-b');
+      body.style.fontSize = sectionFont + 'pt';
       if(start) {
         if(value(section.name)) {
           const heading = element('div',section.marks ? 'heading-with-marks' : '');
@@ -838,27 +839,35 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     while(pages.children.length < 8) makeSheet(pages.children.length + 1);
     return true;
   }
+  let sectionFont = 11, fitRatio = 1;
   function render() {
     previewValid = false;
     if(!/^\d{3}$/.test(value('code'))) {
       $('status').textContent = 'Enter a 3-digit subject code.';
       $('print').disabled = true; ready = false; return;
     }
-    ready = false; $('print').disabled = true; $('pages').replaceChildren();
-    const coverContent = cover();
-    if(!fits(coverContent.parentElement, coverContent)) {
-      $('status').textContent = 'Cover is too full. Shorten the instructions or details and generate again.';
-      return;
-    }
+    ready = false; $('print').disabled = true;
     const raw = value('questions');
     const blocks = raw ? parseQuestions(raw) : [];
     if(!blocks.length) {
       $('status').textContent = 'Paste at least one question to generate the 8-page PDF.';
       return;
     }
-    let success = false, chosen = 12;
-    for(const size of [10,9,8]) {
-      while($('pages').children.length > 1) $('pages').lastElementChild.remove();
+    let success = false, chosen = 10;
+    for(const size of [10,9,8,7,6,5,4,3,2,1]) {
+      chosen = size;
+      fitRatio = Math.min(1,size / 10);
+      sectionFont = size + 1;
+      $('pages').replaceChildren();
+      applyLeading();
+      const leading = Math.max(1, (Number($('leading').value) || 1.38) * Math.max(.75,fitRatio));
+      $('pages').style.setProperty('--leading',leading);
+      const coverContent = cover();
+      coverContent.parentElement.parentElement.style.setProperty('--leading',leading);
+      for(let scale = 1; !fits(coverContent.parentElement,coverContent) && scale >= .25; scale -= .05) {
+        coverContent.style.zoom = scale;
+      }
+      if(!fits(coverContent.parentElement,coverContent)) continue;
       let n = 2, page = questionPage(n,size), column = 0, failed = false;
       for(const block of blocks) {
         const q = questionText(block);
@@ -879,27 +888,21 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       }
       if(!failed) {
         while(n < 8) questionPage(++n,size);
-        success = true; chosen = size; break;
+        if(!addSectionB()) continue;
+        $('pages').querySelectorAll('.sheet').forEach(s => s.style.setProperty('--leading',leading));
+        applyFormats();
+        $('pages').querySelectorAll('.question').forEach(arrangeOptions);
+        if(checkFormattedFit()) { success = true; break; }
       }
     }
+    fitRatio = 1;
     if(!success) {
       $('pages').replaceChildren(); cover();
-      $('status').textContent = 'Questions do not fit in seven two-column pages at 8 pt. Shorten or remove some questions.';
-      return;
-    }
-    if(!addSectionB()) {
-      $('status').textContent = 'Sections A and B exceed eight pages. Shorten the questions or instructions.';
-      return;
-    }
-    applyLeading();
-    applyFormats();
-    $('pages').querySelectorAll('.question').forEach(arrangeOptions);
-    if(!checkFormattedFit()) {
-      $('status').textContent = 'Formatting exceeds the page boundary. Reduce text size or line spacing and generate again.';
+      $('status').textContent = 'Content exceeds 8 pages even at the smallest automatic size. Reduce content or formatting sizes before export.';
       return;
     }
     previewValid = true; ready = true; $('print').disabled = false;
-    $('status').textContent = 'Ready · 8 A4 pages · ' + blocks.length + ' question blocks · ' + chosen + ' pt. Unused pages remain blank.';
+    $('status').textContent = 'Ready · 8 A4 pages · ' + chosen + ' pt.' + (chosen < 8 ? ' Very small text: review readability before printing.' : '');
   }
   $('generate').addEventListener('click', render);
   $('print').addEventListener('click', () => {
