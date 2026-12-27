@@ -112,7 +112,7 @@
     #pages { --leading:1.38 }
     .question, .instructions li { line-height:var(--leading) }
     .format-tools { display:grid; gap:10px; margin:12px 0 }
-    .page-number { border-top:1px solid #777; text-align:center; font-size:9pt; padding-top:2mm; margin-top:2mm }
+    .page-number { flex:0 0 auto; border-top:1px solid #777; text-align:center; font-size:9pt; padding-top:2mm; margin-top:2mm }
     @media(max-width:850px) { .layout { grid-template-columns:1fr; grid-template-rows:minmax(0, 35%) minmax(0, 1fr); gap:8px } .app { padding:12px } .panel { padding:12px } }
     @page { size:A4 portrait; margin:0 }
     @media print {
@@ -639,8 +639,8 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     let instruction = null;
     value('instructions').split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(line => {
       const numbered = line.match(/^(\d{1,3})[.)]\s*(.*)$/);
-      const text = (numbered ? numbered[2] : line).replace(/ \/ /g,'\n');
-      if(instruction && !numbered && !line.includes(' / ')) {
+      const text = numbered ? numbered[2] : line;
+      if(instruction && !numbered) {
         instruction.textContent += '\n' + text;
       } else {
         instruction = element('li','',text);
@@ -667,18 +667,9 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     return blocks;
   }
   function fractionText(text) {
-    const q = document.createDocumentFragment();
-    const fraction = /((?:√?[\p{L}\d]+(?:[²³⁰¹⁴⁵⁶⁷⁸⁹]+)?|\([^()\n]+\)))\/((?:√?[\p{L}\d]+(?:[²³⁰¹⁴⁵⁶⁷⁸⁹]+)?|\([^()\n]+\)))/gu;
-    let last = 0;
-    for(const match of text.matchAll(fraction)) {
-      q.append(document.createTextNode(text.slice(last,match.index)));
-      const frac = element('span','fraction');
-      frac.append(element('span','numerator',match[1]), element('span','fraction-slash','/'), element('span','denominator',match[2]));
-      q.append(frac);
-      last = match.index + match[0].length;
-    }
-    q.append(document.createTextNode(text.slice(last)));
-    return q;
+    const fragment = document.createDocumentFragment();
+    fragment.append(document.createTextNode(text));
+    return fragment;
   }
   function mathText(text) {
     const fragment = document.createDocumentFragment();
@@ -742,7 +733,12 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     return {inner, columns:[left,right]};
   }
   function fits(inner, last) {
-    return last.getBoundingClientRect().bottom <= inner.getBoundingClientRect().bottom + 0.5;
+    const sheetInner = inner.closest('.sheet-inner');
+    const limit = Math.min(
+      inner.getBoundingClientRect().bottom,
+      sheetInner ? sheetInner.getBoundingClientRect().bottom : Infinity
+    );
+    return last.getBoundingClientRect().bottom <= limit + 0.5;
   }
   // Find a piece of a long question that fits an otherwise empty column or page.
   function fittingPart(text, fitsPart) {
@@ -889,6 +885,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       $('print').disabled = true; ready = false; return;
     }
     ready = false; $('print').disabled = true; $('pages').replaceChildren();
+    applyLeading();
     const coverContent = cover();
     if(!fits(coverContent.parentElement,coverContent)) {
       $('status').textContent = 'Cover is too full. Shorten the instructions or details and generate again.';
