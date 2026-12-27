@@ -94,7 +94,7 @@
     .section-b.start { border-top:1px solid #333; padding-top:2mm }
     .section-b .question { padding-left:5mm; text-indent:-5mm; line-height:var(--leading); margin-bottom:var(--section-gap,3mm) }
     .section-b .question[data-marks] { position:relative; padding-right:9mm }
-    .section-b .question[data-marks]::after { content:attr(data-marks); position:absolute; right:0; top:0; text-indent:0 }
+    .section-b .question[data-marks]::after { content:attr(data-marks); position:absolute; right:0; top:0; text-indent:0; font-size:var(--marks-size,inherit) }
     .heading-with-marks { position:relative }
     .heading-with-marks .section-marks { position:absolute; right:0; bottom:0; float:none }
     .option-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); column-gap:2mm; row-gap:.5mm; text-indent:0; margin-top:.7mm }
@@ -116,6 +116,10 @@
     .section-size-tools label { margin:0 }
     .section-size-tools input { width:74px; padding:6px }
     .section-size-tools button { padding:7px 10px }
+    .field-size-tools { display:flex; align-items:center; gap:6px; margin:5px 0 10px; flex-wrap:wrap }
+    .field-size-tools label { margin:0; font-size:.75rem }
+    .field-size-tools input { width:65px; padding:5px; font-size:.8rem }
+    .field-size-tools button { padding:5px 9px; font-size:.75rem }
     .page-number { flex:0 0 auto; border-top:1px solid #777; text-align:center; font-size:9pt; padding-top:2mm; margin-top:2mm }
     @media(max-width:850px) { .layout { grid-template-columns:1fr; grid-template-rows:minmax(0, 35%) minmax(0, 1fr); gap:8px } .app { padding:12px } .panel { padding:12px } }
     @page { size:A4 portrait; margin:0 }
@@ -227,6 +231,27 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
 </main>
 <script>
   const $ = id => document.getElementById(id);
+  const fieldSizeKeys = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','questionSummary','time','timeHindi','serial','instructions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','longName','longIntro','longTotal','longMarks'];
+  fieldSizeKeys.forEach(id => {
+    const field = $(id);
+    const tools = element('div','field-size-tools');
+    const label = element('label','','Text size (pt)');
+    label.htmlFor = 'fontField_' + id;
+    const input = element('input');
+    input.id = 'fontField_' + id;
+    input.type = 'number'; input.min = '6'; input.max = '36'; input.step = '0.5';
+    input.placeholder = 'Auto';
+    const button = element('button','secondary','Apply size');
+    button.type = 'button';
+    button.dataset.fieldSize = id;
+    tools.append(label,input,button);
+    field.insertAdjacentElement('afterend',tools);
+  });
+  function styleField(el, id) {
+    const pt = Number($('fontField_' + id)?.value);
+    if(el && pt >= 6 && pt <= 36) el.style.fontSize = pt + 'pt';
+    return el;
+  }
   const monoToggle = element('button','secondary mono-toggle','Black & White');
   monoToggle.type = 'button';
   monoToggle.id = 'colorMode';
@@ -262,6 +287,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   watermarkTools.append(watermarkLabel,smallerWatermark,watermarkSize,biggerWatermark);
   document.querySelector('.zoom-tools').append(watermarkTools);
   const ids = ['name','location','phone','exam','hindi','year','mode','subject','subjectHindi','code','set','marks','questionSummary','time','timeHindi','serial','instructions','questions','sectionName','sectionIntro','sectionMarks','sectionBName','sectionBIntro','sectionBMarks','questionsB','longName','longIntro','longTotal','longMarks','questionsLong','sizeA','sizeB','sizeLong','watermarkSize','colorMode'];
+  ids.push(...fieldSizeKeys.map(id => 'fontField_' + id));
   let logo = '', ready = false, previewValid = false;
   $('code').addEventListener('input', () => {
     $('code').value = $('code').value.replace(/\D/g,'').slice(0,3);
@@ -667,8 +693,16 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     mast.append(logoBox, brand, help);
     content.append(mast);
     if($('serial').value) content.append(element('div','serial','प्रश्न पुस्तिका क्रमांक / Question Booklet Serial No. : ' + $('serial').value));
-    content.append(element('div','exam-title', [value('exam'),value('year')].filter(Boolean).join(' - ')));
-    content.append(element('div','hindi-title', [value('hindi'),value('year')].filter(Boolean).join(' - ')));
+    const titleLine = (cls,id) => {
+      const line = element('div',cls);
+      if(value(id)) line.append(styleField(element('span','',value(id)),id));
+      if(value('year')) {
+        if(value(id)) line.append(document.createTextNode(' - '));
+        line.append(styleField(element('span','',value('year')),'year'));
+      }
+      return line;
+    };
+    content.append(titleLine('exam-title','exam'), titleLine('hindi-title','hindi'));
     const meta = element('div','meta');
     const left = element('div','meta-left');
     const codeRow = element('div','code-row');
@@ -701,6 +735,17 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       }
     });
     content.append(list);
+    const coverFields = [
+      ['.brand','name'], ['.address','location'], ['.helpline','phone'],
+      ['.serial','serial'], ['.meta-left .code','code'], ['.set strong','set'],
+      ['.meta-center > div:nth-child(1)','mode'], ['.subject-name:nth-child(2)','subject'],
+      ['.subject-name:nth-child(3)','subjectHindi'], ['.instructions','instructions']
+    ];
+    coverFields.forEach(([selector,id]) => styleField(content.querySelector(selector),id));
+    const leftLines = left.children;
+    [1,2].forEach(i => styleField(leftLines[i],'questionSummary'));
+    styleField(leftLines[3],'timeHindi'); styleField(leftLines[4],'time');
+    styleField(right.children[3],'marks'); styleField(right.children[4],'marks');
     const brandText = mast.querySelector('.brand');
     for(let pt = 18; pt > 10 && brandText.scrollWidth > brandText.clientWidth; pt--) brandText.style.fontSize = pt + 'pt';
     if(brandText.scrollWidth > brandText.clientWidth) brandText.style.whiteSpace = 'normal';
@@ -773,9 +818,9 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     const inner = makeSheet(n);
     inner.classList.add('section-inner');
     if(n === 2) {
-      if(value('sectionName')) inner.append(element('div','section-heading',value('sectionName')));
-      const intro = element('div','section-intro',value('sectionIntro'));
-      if(value('sectionMarks')) intro.append(element('span','section-marks',value('sectionMarks')));
+      if(value('sectionName')) inner.append(styleField(element('div','section-heading',value('sectionName')),'sectionName'));
+      const intro = styleField(element('div','section-intro',value('sectionIntro')),'sectionIntro');
+      if(value('sectionMarks')) intro.append(styleField(element('span','section-marks',value('sectionMarks')),'sectionMarks'));
       inner.append(intro);
     }
     const columns = element('div','section-columns');
@@ -893,12 +938,12 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       if(start) {
         if(value(section.name)) {
           const heading = element('div',section.marks ? 'heading-with-marks' : '');
-          heading.append(element('div','section-heading',value(section.name)));
-          if(section.marks && value(section.total)) heading.append(element('span','section-marks',value(section.total)));
+          heading.append(styleField(element('div','section-heading',value(section.name)),section.name));
+          if(section.marks && value(section.total)) heading.append(styleField(element('span','section-marks',value(section.total)),section.total));
           body.append(heading);
         }
-        const intro = element('div','section-intro',value(section.intro));
-        if(!section.marks && value(section.total)) intro.append(element('span','section-marks',value(section.total)));
+        const intro = styleField(element('div','section-intro',value(section.intro)),section.intro);
+        if(!section.marks && value(section.total)) intro.append(styleField(element('span','section-marks',value(section.total)),section.total));
         body.append(intro);
       }
       inner.append(body);
@@ -920,7 +965,11 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         while(remaining) {
           const makeQuestion = text => {
             const q = questionText(text);
-            if(section.marks && value(section.marks)) q.dataset.marks = value(section.marks);
+            if(section.marks && value(section.marks)) {
+              q.dataset.marks = value(section.marks);
+              const pt = Number($('fontField_' + section.marks)?.value);
+              if(pt >= 6 && pt <= 36) q.style.setProperty('--marks-size',pt + 'pt');
+            }
             return q;
           };
           const q = makeQuestion(remaining);
@@ -1058,6 +1107,19 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         return;
       }
       render();
+      scheduleSave();
+    });
+  });
+  document.querySelectorAll('[data-field-size]').forEach(button => {
+    button.addEventListener('click', () => {
+      const input = $('fontField_' + button.dataset.fieldSize);
+      const pt = Number(input.value);
+      if(input.value && (!Number.isFinite(pt) || pt < 6 || pt > 36)) {
+        $('status').textContent = 'Enter a font size between 6 and 36 pt, or clear it for Auto.';
+        return;
+      }
+      if(value('questions') || value('questionsB') || value('questionsLong')) safeRender();
+      else { $('pages').replaceChildren(); cover(); updatePageNumbers(); }
       scheduleSave();
     });
   });
