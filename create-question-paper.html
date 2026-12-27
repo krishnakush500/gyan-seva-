@@ -81,7 +81,7 @@
     .sheet-inner > .running, .question-body { position:relative; z-index:1 }
     .cover-content { position:relative; z-index:1 }
     .running { font-size:10pt; font-weight:bold; text-align:center; border-bottom:1px solid #444; padding-bottom:2mm; margin-bottom:4mm }
-    .question { white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 3mm; line-height:1.38; break-inside:avoid }
+    .question { display:flow-root; white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 3mm; line-height:1.38; break-inside:avoid; page-break-inside:avoid }
     .section-inner { display:flex; flex-direction:column }
     .section-heading { text-align:center; font-size:12pt; font-weight:bold; line-height:1.25; white-space:pre-line; position:relative; z-index:1 }
     .section-intro { display:flow-root; font-size:9pt; line-height:var(--leading); white-space:pre-line; margin:2mm 0; overflow-wrap:anywhere; position:relative; z-index:1 }
@@ -431,6 +431,10 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
       if(value('questions') || value('questionsB') || value('questionsLong')) safeRender();
+      else {
+        $('pages').replaceChildren(); cover(); updatePageNumbers();
+        $('status').textContent = 'Paste questions to build the preview.';
+      }
     }, 700);
   }
   function safeRender() {
@@ -508,7 +512,11 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     return Array.from($('pages').querySelectorAll('.sheet-inner')).every(inner =>
       Array.from(inner.children).filter(el => !el.classList.contains('watermark')).every(el => fits(inner,el))) &&
       Array.from($('pages').querySelectorAll('.section-column')).every(col =>
-        Array.from(col.children).every(q => fits(col,q)));
+        Array.from(col.children).every(q => fits(col,q))) &&
+      Array.from($('pages').querySelectorAll('.question')).every(q => {
+        const inner = q.closest('.sheet-inner');
+        return inner && fits(inner,q);
+      });
   }
   let liveFormats = [];
   document.addEventListener('selectionchange', () => {
@@ -596,7 +604,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     $('print').disabled = !ready;
     if(previewValid && !ready) {
       formats = previousFormats;
-      render();
+      safeRender();
       $('status').textContent = 'Selected text size would cross the footer. Previous layout restored.';
       scheduleSave();
       return;
@@ -786,7 +794,14 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       sheetInner ? sheetInner.getBoundingClientRect().bottom : Infinity,
       footerTop
     );
-    return last.getBoundingClientRect().bottom <= limit + 0.5;
+    let bottom = last.getBoundingClientRect().bottom;
+    // Inline text and option grids can extend beyond their parent's box.
+    if(last.matches('.question, .section-b, .cover-content')) {
+      const range = document.createRange();
+      range.selectNodeContents(last);
+      for(const rect of range.getClientRects()) bottom = Math.max(bottom,rect.bottom);
+    }
+    return bottom <= limit - (last.matches('.question, .section-b, .cover-content') ? 2 : 0) + 0.5;
   }
   // Find a piece of a long question that fits an otherwise empty column or page.
   function fittingPart(text, fitsPart) {
@@ -804,6 +819,19 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       if(/[\uD800-\uDBFF]/.test(text[best - 1])) best--;
     }
     return [text.slice(0,best),text.slice(best).trimStart()];
+  }
+  // Keep the question and every option together. Only reduce an individual
+  // question when it is taller than an otherwise empty column or page.
+  function fitOversizedQuestion(q, test) {
+    const original = parseFloat(getComputedStyle(q).fontSize) * 0.75;
+    for(let pt = original - .5; pt >= 4; pt -= .5) {
+      q.style.fontSize = pt + 'pt';
+      arrangeOptions(q);
+      if(test()) return true;
+    }
+    q.style.removeProperty('font-size');
+    arrangeOptions(q);
+    return false;
   }
   function updatePageNumbers() {
     const sheets = Array.from($('pages').querySelectorAll('.sheet'));
@@ -899,9 +927,15 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
           body.append(q); arrangeOptions(q);
           if(fits(inner,body)) break;
           q.remove();
-          if(body.querySelector('.question')) {
-            nextPage(); body = createB(false,section); continue;
+          const hasEarlierContent = Array.from(inner.children).some(el => el !== body && !el.classList.contains('watermark'));
+          if(body.querySelector('.question') || hasEarlierContent) {
+            const moveHeading = body.classList.contains('start') && !body.querySelector('.question');
+            if(moveHeading) body.remove();
+            nextPage(); body = createB(moveHeading,section); continue;
           }
+          body.append(q);
+          if(fitOversizedQuestion(q, () => fits(inner,body))) break;
+          q.remove();
           const [part, rest] = fittingPart(remaining, text => {
             const test = makeQuestion(text);
             body.append(test); arrangeOptions(test);
@@ -936,6 +970,12 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
         if(fits(col,q)) break;
         q.remove();
         if(col.children.length) { advance(); continue; }
+        // The first question page has less room because of the section
+        // heading. Try a full-height column before changing the question.
+        if(n === 2) { advance(); continue; }
+        col.append(q);
+        if(fitOversizedQuestion(q, () => fits(col,q))) break;
+        q.remove();
         const [part, rest] = fittingPart(remaining, text => {
           const test = questionText(text);
           col.append(test); arrangeOptions(test);
@@ -992,6 +1032,13 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
       // Keep the content visible for editing when the eight-page layout cannot fit.
       enforcePageLimit = false;
       const fitsPreview = paginate(blocks,sectionFonts.questions);
+      if(!fitsPreview) {
+        // A saved selection size may no longer fit after reflow. Show a safe
+        // preview while retaining those edits for the user to revise.
+        const savedFormats = formats;
+        try { formats = []; paginate(blocks,sectionFonts.questions); }
+        finally { formats = savedFormats; }
+      }
       previewValid = false; ready = false; $('print').disabled = true;
       $('status').textContent = $('pages').children.length > 8
         ? 'Preview has ' + $('pages').children.length + ' pages. Reduce section fonts or shorten text to print in 8 pages.'
@@ -1036,7 +1083,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
     $('logoFile').value = '';
     applyLeading(); applyWatermarkSize(); applyColorMode();
     $('pages').replaceChildren();
-      if(value('questions') || value('questionsB') || value('questionsLong')) render();
+      if(value('questions') || value('questionsB') || value('questionsLong')) safeRender();
     else { previewValid = false; ready = false; $('print').disabled = true; cover(); }
   }
   $('newPaper').addEventListener('click', () => {
@@ -1094,7 +1141,7 @@ Question Nos. 31 to 38 are Long Answer Type Questions. Answer any 4 questions. E
   applyLeading();
   applyWatermarkSize();
   applyColorMode();
-  if(restored && (value('questions') || value('questionsB') || value('questionsLong'))) render();
+  if(restored && (value('questions') || value('questionsB') || value('questionsLong'))) safeRender();
   else cover();
   if(restored && !library.papers.some(p => p.key === draftKey)) {
     library.papers.push({key:draftKey,title:value('subject') || 'Saved paper',updated:Date.now()});
